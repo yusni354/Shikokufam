@@ -59,6 +59,19 @@ function updateMessageBadges(){
     if(badge){badge.textContent=value;badge.style.display=S.unreadMessages>0?'':'none'}
   };
   syncBadge(document.querySelector('[data-message-nav]'),'nav-badge');
+  /* Angka yang sama juga tampil sebagai lencana pada ikon garis tiga
+     (#mn, pembuka drawer) di header, supaya pesan grup yang belum
+     dibaca terlihat tanpa membuka drawer dulu. Hanya untuk ADMIN &
+     PENGURUS (S.admin) — merekalah yang punya menu Pesan Grup;
+     anggota biasa tidak pernah melihat lencana ini. Pola elemennya
+     sama seperti lencana persetujuan pada tombol roda gigi (#st). */
+  const mn=document.querySelector('#mn');
+  if(mn){
+    const tampil=S.admin&&S.unreadMessages>0;
+    let badge=mn.querySelector('#mb');
+    if(tampil&&!badge){badge=h('span',{id:'mb',class:'icon-badge'},value);mn.append(badge)}
+    if(badge){badge.textContent=value;badge.style.display=tampil?'inline-grid':'none'}
+  }
   /* Angka yang sama juga ditampilkan pada ikon aplikasi terinstal */
   if(typeof updateAppIconBadge==='function')updateAppIconBadge();
 }
