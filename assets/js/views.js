@@ -45,12 +45,27 @@ function updateApprovalBadges(){
      aplikasi terinstal */
   if(typeof updateAppIconBadge==='function')updateAppIconBadge();
 }
+/* Lencana pemberitahuan anggota baru: angka catatan yang belum
+   dilihat pada item menu Pengaturan di drawer admin — pola yang sama
+   seperti lencana persetujuan di atas. Dipanggil setiap render dan
+   dari langganan notif_anggota_baru (lewat render), supaya angka
+   selalu mengikuti catatan terbaru. Menu Pengaturan hanya ada untuk
+   admin utama, jadi selain admin utama angkanya selalu nol. */
+function updateNotifAnggotaBadges(){
+  const count=S.mainAdmin&&typeof notifAnggotaBelumDilihat==='function'?notifAnggotaBelumDilihat():0;
+  const nav=document.querySelector('[data-notif-nav]');
+  if(nav){
+    let badge=nav.querySelector('.nav-badge');
+    if(count>0&&!badge){badge=h('span',{class:'nav-badge'},String(count));nav.append(badge)}
+    if(badge){badge.textContent=String(count);badge.style.display=count>0?'':'none'}
+  }
+}
 function renderDrawer(){
   const d=$('#dr');
   if(S.adminMenuOpen&&S.mainAdmin){
     d.replaceChildren(
       h('p',{class:'sub',style:'padding:0 14px'},h('b',{style:'color:var(--ink)'},'PENGATURAN ADMIN')),
-      ...ADMIN_MENU.filter(([view])=>view!=='pengaturan'||S.mainAdmin).map(([view,label,glyph])=>h('a',{class:S.view===view?'on':'',href:'#',onclick:navTo(view),...(view==='approvals'?{'data-approval-nav':'true'}:{})},icon(glyph),h('span',{},label),view==='approvals'&&S.admin&&S.pendingUsers.length>0&&h('span',{class:'nav-badge'},String(S.pendingUsers.length)))),
+      ...ADMIN_MENU.filter(([view])=>view!=='pengaturan'||S.mainAdmin).map(([view,label,glyph])=>h('a',{class:S.view===view?'on':'',href:'#',onclick:navTo(view),...(view==='approvals'?{'data-approval-nav':'true'}:{}),...(view==='pengaturan'?{'data-notif-nav':'true'}:{})},icon(glyph),h('span',{},label),view==='approvals'&&S.admin&&S.pendingUsers.length>0&&h('span',{class:'nav-badge'},String(S.pendingUsers.length)),view==='pengaturan'&&S.mainAdmin&&(typeof notifAnggotaBelumDilihat==='function'?notifAnggotaBelumDilihat():0)>0&&h('span',{class:'nav-badge'},String(notifAnggotaBelumDilihat())))),
       h('button',{class:'menu-logout',onclick:()=>go('landing')},icon('back',17),h('span',{},'Kembali ke menu utama'))
     );
     return;
@@ -190,6 +205,7 @@ function render(){
      admin biasa dan anggota tidak melihat tombolnya sama sekali. */
   $('#sw').style.display=S.mainAdmin?'flex':'none';
   updateApprovalBadges();
+  updateNotifAnggotaBadges();
   const current=ALL.find(x=>x[0]===S.view);
   if(!V[S.view]||(S.view==='approvals'&&!S.admin)||(S.view==='pesan'&&!S.admin)||(S.view==='pengaturan'&&!S.mainAdmin)||(S.view==='keamanan'&&!S.mainAdmin)||(!S.mainAdmin&&!menuAktifUntuk(S.view)))S.view='landing';
   /* Halaman Peta = SATU JENDELA tanpa gulir halaman: kelas 'peta-view'
@@ -284,6 +300,7 @@ function startDataSubscriptions(){
   add(()=>subscribeLebarKolom());
   if(!S.supabase)add(()=>sub('pengaturan','pengaturan'));
   add(()=>subscribeSambutan());
+  add(()=>subscribeNotifAnggotaBaru());
   add(()=>subscribeSumberPeta());
   add(()=>subscribeMenuAktif());
   add(()=>subscribeSusunan());

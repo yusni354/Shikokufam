@@ -2519,6 +2519,13 @@ select.inv-in{-webkit-appearance:none;appearance:none;padding-right:14px;backgro
 .penyimpanan-total span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
 .penyimpanan-ukuran{flex:none;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;margin-top:1px}
 
+/* ===== Kotak Pemberitahuan Anggota Baru (halaman Pengaturan, home.js) =====
+   Kepala kotak: judul lentur di kiri, saklar pencatatan (.menu-switch,
+   gaya yang sama seperti saklar menu drawer) menempel di kanan. Baris
+   catatannya memakai pola .sec-row / .sec-badge di atas. */
+.notif-head{display:flex;align-items:center;gap:10px}
+.notif-head>b{flex:1;min-width:0;display:flex;align-items:center}
+
 /* ===== Lebar kolom tabel diatur ADMIN UTAMA (lebar-kolom.js) =====
    Begitu sebuah tabel punya lebar tersimpan, ia mendapat kelas
    'lk-ada-lebar': tata letak fixed + colgroup nyata dari JS membuat

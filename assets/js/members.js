@@ -609,7 +609,7 @@ async function saveForm(){
     else delete f.pinManual;
   }
   const d={...f};delete d.id;Object.keys(d).forEach(key=>{if(typeof d[key]!=='string')return;const v=cleanMemberValue(d[key]);d[key]=key==='email'?v.toLowerCase():KEEP_CASE.includes(key)?v:v.toUpperCase()});d.peran=d.peran||'ANGGOTA';
-  try{if(f.id)await S.db.collection('members').doc(f.id).set(d);else await S.db.collection('members').add({...d,at:Date.now()});S.form=null;S.memberUploadState=null;S.formPinOpen=false;S.formPinTemp=null;S.formPinAlamatHasil='';render()}catch(e){console.error(e);alert('Tidak bisa menyimpan: '+(e.message||'periksa koneksi dan izin database'))}}
+  try{if(f.id)await S.db.collection('members').doc(f.id).set(d);else{await S.db.collection('members').add({...d,at:Date.now()});/* Anggota BARU berhasil ditambahkan: catat pemberitahuannya untuk kotak di Pengaturan admin (home.js). Kegagalan mencatat tidak menggagalkan penyimpanan anggota yang sudah berhasil ini. */if(typeof catatNotifAnggotaBaru==='function'){try{await catatNotifAnggotaBaru(d)}catch(ne){console.error('Pemberitahuan anggota baru gagal dicatat:',ne)}}}S.form=null;S.memberUploadState=null;S.formPinOpen=false;S.formPinTemp=null;S.formPinAlamatHasil='';render()}catch(e){console.error(e);alert('Tidak bisa menyimpan: '+(e.message||'periksa koneksi dan izin database'))}}
 function memberFormCard(){
   const f=S.form;
   if(!f.id&&!f.kode){

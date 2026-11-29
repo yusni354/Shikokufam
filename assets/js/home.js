@@ -21,6 +21,135 @@ async function saveSambutanPesan(teks){
   await S.db.collection('pengaturan').doc('sambutan').set({pesan:teks,at:Date.now()});
   S.sambutan=teks;
 }
+/* ===== Pemberitahuan Anggota Baru (di dalam aplikasi saja) =====
+   Setiap anggota baru yang ditambahkan lewat formulir Tambah Anggota
+   dicatat di sini: nama, wilayah, ditambahkan oleh siapa, dan kapan.
+   BUKAN notifikasi push — tidak ada yang dikirim ke perangkat siapa
+   pun; catatannya hanya tampil di kotak 'Pemberitahuan Anggota Baru'
+   pada halaman Pengaturan admin (khusus admin utama).
+   Penyimpanan mengikuti pola dokumen pengaturan lain: SATU dokumen
+   {id:'notif_anggota_baru'} di koleksi 'pengaturan', berisi:
+   - aktif: saklar pencatatan (bawaan menyala; mati = anggota baru
+     tidak dicatat sama sekali),
+   - daftar: catatan terbaru di depan, maksimal 50 entri
+     {nama, wilayah, oleh, at},
+   - dilihatAt: cap waktu terakhir admin utama membuka Pengaturan —
+     entri dengan at > dilihatAt adalah yang 'belum dilihat' dan
+     menjadi angka penanda pada menu Pengaturan. */
+function notifAnggotaBersih(raw){
+  const daftar=(Array.isArray(raw&&raw.daftar)?raw.daftar:[])
+    .filter(e=>e&&typeof e==='object'&&(String(e.nama||'').trim()||Number(e.at)))
+    .map(e=>({nama:String(e.nama||'').trim(),wilayah:String(e.wilayah||'').trim(),oleh:String(e.oleh||'').trim(),at:Number(e.at)||0}))
+    .sort((a,b)=>b.at-a.at)
+    .slice(0,50);
+  return {aktif:!(raw&&raw.aktif===false),daftar,dilihatAt:Number(raw&&raw.dilihatAt)||0};
+}
+function notifAnggotaBelumDilihat(){
+  const data=S.notifAnggotaBaru;
+  if(!data||!Array.isArray(data.daftar))return 0;
+  const dilihatAt=Number(data.dilihatAt)||0;
+  return data.daftar.filter(e=>(Number(e.at)||0)>dilihatAt).length;
+}
+function subscribeNotifAnggotaBaru(){
+  if(!S.db)return ()=>{};
+  try{
+    return S.db.collection('pengaturan').onSnapshot(snap=>{
+      const doc=(snap.docs||[]).find(d=>d.id==='notif_anggota_baru');
+      const data=doc&&typeof doc.data==='function'?doc.data():null;
+      const next=notifAnggotaBersih(data);
+      if(JSON.stringify(next)!==JSON.stringify(S.notifAnggotaBaru||null)){
+        S.notifAnggotaBaru=next;
+        renderDariData();
+      }
+    },error=>{console.error('Pemberitahuan anggota baru gagal dimuat:',error)});
+  }catch(error){console.error('Pemberitahuan anggota baru gagal dimuat:',error);return ()=>{}}
+}
+async function simpanNotifAnggotaBaru(state){
+  await S.db.collection('pengaturan').doc('notif_anggota_baru').set({aktif:state.aktif!==false,daftar:state.daftar||[],dilihatAt:Number(state.dilihatAt)||0,at:Date.now()});
+}
+/* Catat satu anggota baru. Dipanggil saveForm (members.js) HANYA
+   sesudah penambahan anggota berhasil tersimpan — pengeditan anggota
+   lama tidak dicatat. Kegagalan mencatat tidak menggagalkan
+   penyimpanan anggota (pemanggil membungkusnya sendiri). Bila yang
+   menambahkan adalah admin utama sendiri, catatannya langsung
+   dianggap sudah dilihat (dilihatAt ikut maju): penanda menu
+   Pengaturan hanya menyala untuk anggota yang ditambahkan orang
+   lain (pengurus / admin utama dari perangkat lain). */
+async function catatNotifAnggotaBaru(d){
+  if(!S.db)return;
+  const cur=S.notifAnggotaBaru||{aktif:true,daftar:[],dilihatAt:0};
+  if(cur.aktif===false)return;
+  const at=Date.now();
+  const kanon=(typeof wilayahEfektif==='function'?wilayahEfektif():[]).find(([name])=>name.toLowerCase()===String(d.wilayah||'').trim().toLowerCase());
+  const entri={nama:String(d.nama||'').trim(),wilayah:kanon?kanon[0]:String(d.wilayah||'').trim(),oleh:String(S.name||S.email||'').trim(),at};
+  const next={aktif:true,daftar:[entri,...(Array.isArray(cur.daftar)?cur.daftar:[])].slice(0,50),dilihatAt:S.mainAdmin?Math.max(Number(cur.dilihatAt)||0,at):(Number(cur.dilihatAt)||0)};
+  S.notifAnggotaBaru=next;
+  await simpanNotifAnggotaBaru(next);
+}
+/* Saklar pencatatan di kotak Pengaturan: pola yang sama seperti
+   saklar menu (aturMenuAktif) — keadaan lokal berubah lebih dulu,
+   simpanan gagal mengembalikannya dan memberi tahu admin. */
+async function aturNotifAnggotaBaruAktif(aktif){
+  if(!S.mainAdmin)return;
+  const sebelum=S.notifAnggotaBaru||{aktif:true,daftar:[],dilihatAt:0};
+  const next={...sebelum,aktif:!!aktif};
+  S.notifAnggotaBaru=next;
+  render();
+  if(!S.db)return;
+  try{
+    await simpanNotifAnggotaBaru(next);
+  }catch(e){
+    console.error(e);
+    S.notifAnggotaBaru=sebelum;
+    alert('Gagal menyimpan saklar pemberitahuan: '+(e.message||'periksa koneksi'));
+    render();
+  }
+}
+/* Tandai semua catatan sudah dilihat: dipanggil go() (shell.js) saat
+   admin utama membuka halaman Pengaturan. Nilai dilihatAt SEBELUMnya
+   disimpan ke S.notifSorotAt supaya baris yang baru pada kunjungan
+   ini tetap bertanda 'Baru' di dalam kotak selama halaman terbuka;
+   sorotan dibersihkan saat berpindah ke halaman lain. */
+async function tandaiNotifAnggotaBaruDilihat(){
+  if(!S.mainAdmin||!S.db)return;
+  const cur=S.notifAnggotaBaru;
+  if(!cur||!notifAnggotaBelumDilihat())return;
+  S.notifSorotAt=Number(cur.dilihatAt)||0;
+  const next={...cur,dilihatAt:Date.now()};
+  S.notifAnggotaBaru=next;
+  try{await simpanNotifAnggotaBaru(next)}
+  catch(e){console.error('Menandai pemberitahuan anggota baru gagal:',e)}
+}
+/* Kotak 'Pemberitahuan Anggota Baru' di halaman Pengaturan:
+   saklar pencatatan (gaya saklar yang sama seperti saklar menu di
+   drawer) + daftar catatan terbaru (maksimal 20 tampil) memakai
+   pola baris .sec-row seperti kotak Laporan Keamanan. */
+function kotakNotifAnggotaBaru(){
+  const data=S.notifAnggotaBaru||{aktif:true,daftar:[],dilihatAt:0};
+  const aktif=data.aktif!==false;
+  const daftar=Array.isArray(data.daftar)?data.daftar:[];
+  const sorot=Number(S.notifSorotAt)||0;
+  const anak=[
+    h('div',{class:'notif-head'},
+      h('b',{},icon('bell',18),h('span',{},' Pemberitahuan Anggota Baru')),
+      h('button',{type:'button',class:'menu-switch'+(aktif?' on':''),role:'switch','aria-checked':String(aktif),'aria-label':'Catat pemberitahuan anggota baru',title:aktif?'Matikan pencatatan pemberitahuan anggota baru':'Nyalakan pencatatan pemberitahuan anggota baru',onclick:()=>{void aturNotifAnggotaBaruAktif(!aktif)}},h('span',{class:'menu-switch-knob'}))),
+    h('p',{class:'sub',style:'margin-top:8px'},'Catatan di dalam aplikasi setiap ada anggota baru ditambahkan lewat formulir Tambah Anggota. '+(aktif?'Pencatatan sedang menyala.':'Pencatatan sedang mati — anggota baru tidak dicatat sampai saklar dinyalakan lagi.'))
+  ];
+  if(!daftar.length){
+    anak.push(h('p',{class:'warn',style:'margin:10px 0 2px'},'Belum ada catatan. Anggota baru yang ditambahkan akan tercatat di sini.'));
+  }else{
+    daftar.slice(0,20).forEach(e=>{
+      const waktu=new Date(Number(e.at)||0);
+      const waktuTeks=isNaN(waktu)?'':waktu.toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      const meta=[e.wilayah?('Wilayah '+e.wilayah):'',e.oleh?('Ditambahkan oleh '+e.oleh):'',waktuTeks].filter(Boolean).join(' · ');
+      anak.push(h('div',{class:'sec-row'},
+        h('div',{class:'sec-row-main'},h('b',{},e.nama||'Nama belum diisi'),h('small',{style:'display:block'},meta)),
+        (sorot&&(Number(e.at)||0)>sorot)?h('span',{class:'sec-badge sec-badge-note'},'Baru'):null));
+    });
+    if(daftar.length>20)anak.push(h('p',{class:'warn',style:'margin:10px 0 2px'},'Menampilkan 20 catatan terbaru dari '+daftar.length+' catatan.'));
+  }
+  return box(...anak);
+}
 /* ===== Penyimpanan & Berkas (kotak di halaman Pengaturan) =====
    Semua angka DIHITUNG dari data sungguhan saat halaman dibuka atau
    tombol Hitung Ulang ditekan — tidak ada angka tebakan:
@@ -228,6 +357,7 @@ function vPengaturan(){
        seperti di Profil/akun): hanya Admin Utama & Pengurus;
        fungsi barisNotifikasiPush di push.js yang menjaganya. */
     ...(typeof barisNotifikasiPush==='function'?[barisNotifikasiPush()].filter(Boolean):[]),
+    kotakNotifAnggotaBaru(),
     box(h('b',{},'Pesan sambutan di Home'),
       inp,
       h('div',{class:'fl'},h('button',{class:'btn',onclick:async()=>{
