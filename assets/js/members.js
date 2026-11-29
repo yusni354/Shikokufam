@@ -267,6 +267,41 @@ function pindahAnggotaDialog(){
   return h('div',{class:'confirm-overlay',onclick:tutup},
     h('div',{class:'card confirm-card pindah-card',onclick:ev=>ev.stopPropagation()},...isi));
 }
+/* ===== Panel HAPUS anggota (dibuka tombol Hapus di Kartu ID) =====
+   Hanya untuk Pengurus & Admin Utama (S.admin). Menghapus dokumen
+   anggota itu dari koleksi 'members' secara PERMANEN: anggota hilang
+   dari daftar anggota aktif maupun dari halaman Alumni. Yang dihapus
+   hanya DATA anggotanya — akun masuk (login) orangnya TIDAK ikut
+   dihapus. Karena permanen, panel ini wajib konfirmasi dulu dan
+   menyebut nama anggota sebelum penghapusan benar-benar berjalan.
+   Berlaku untuk anggota aktif maupun alumni.
+   Panel memakai pola aplikasi: lapisan confirm-overlay, mengetuk
+   bidang di luar kotak menutupnya, tanpa tombol X.
+   Keadaan panel: S.memberDelete = {id}. */
+function hapusAnggotaDialog(){
+  const hd=S.memberDelete;
+  if(!hd)return null;
+  if(!S.admin){S.memberDelete=null;return null}
+  const member=(S.members||[]).find(m=>String(m.id)===String(hd.id));
+  if(!member){S.memberDelete=null;return null}
+  const tutup=()=>{S.memberDelete=null;render()};
+  const nama=member.nama||'Anggota';
+  const status=isAlumni(member)?('alumni'+(alumniKeterangan(member)?' — '+alumniKeterangan(member):'')):('anggota aktif wilayah '+memberRegion(member));
+  return h('div',{class:'confirm-overlay',onclick:tutup},
+    h('div',{class:'card confirm-card',onclick:ev=>ev.stopPropagation()},
+      h('b',{class:'confirm-title'},'Hapus Anggota'),
+      h('p',{class:'confirm-text'},'Hapus data '+nama+' ('+status+') secara permanen? Data anggota ini akan hilang dari daftar anggota dan halaman Alumni dan tidak bisa dikembalikan. Akun masuk '+nama+' tidak ikut dihapus.'),
+      h('div',{class:'fl confirm-actions'},
+        h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'),
+        h('button',{type:'button',class:'btn btn-danger',onclick:async()=>{
+          try{
+            await S.db.collection('members').doc(member.id).delete();
+            S.members=(S.members||[]).filter(m=>String(m.id)!==String(member.id));
+            S.memberDelete=null;
+            kembaliDariDetailAnggota();
+          }catch(e){console.error(e);alert('Gagal menghapus anggota: '+(e.message||'periksa koneksi'))}
+        }},icon('trash',15),h('span',{},'Hapus permanen')))));
+}
 function detailCard(){
   const member=S.detail,area=memberRegion(member),code=memberCode(member);
   /* Baris 'Posisi pin di peta': isi field-nya TIDAK ditampilkan di sini.
@@ -293,6 +328,9 @@ function detailCard(){
       /* Tombol Pindah: hanya Pengurus & Admin Utama, dan hanya untuk
          anggota yang masih aktif (bukan alumni). */
       S.admin&&!isAlumni(member)&&h('button',{class:'btn s',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',15),h('span',{},'Pindah')),
+      /* Tombol Hapus: hanya Pengurus & Admin Utama; tampil juga untuk
+         alumni (kartu yang dibuka dari halaman Alumni / Peta). */
+      S.admin&&h('button',{class:'btn s btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',15),h('span',{},'Hapus')),
       S.admin&&h('button',{class:'btn s btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',15),h('span',{},'Edit data'))),
     h('article',{class:'member-id-card'},
       h('div',{class:'member-id-banner'},h('span',{},'SHIKOKU FAMILY'),h('span',{class:'member-region-tag'},area)),
@@ -302,13 +340,15 @@ function detailCard(){
       h('div',{class:'member-id-barcode'},h('b',{class:'member-barcode-label'},'QR CODE ABSENSI'),qrValue?h('img',{class:'member-qr-code','data-member-qr':qrValue,alt:'QR code untuk ID anggota'}):h('p',{class:'member-barcode-help'},'ID anggota belum tersedia.'),h('small',{class:'member-barcode-help','data-member-qr-status':'true'},qrValue?'Membuat QR code...':'QR code akan tersedia setelah ID anggota tersimpan.'))),
     ...sections.filter(([,rows])=>rows.some(([,value])=>value)).map(([title,rows])=>h('section',{class:'member-detail-section'},h('h3',{},title.toUpperCase()),h('div',{class:'member-detail-grid'},...rows.filter(([,value])=>value).map(([label,value])=>h('div',{class:'member-detail-item'},h('small',{},label.toUpperCase()),h('span',{},label==='Posisi pin di peta'?value:memberValue(label==='Nomor HP / WhatsApp'?'wa':label==='Nomor HP pengurus daerah'?'hp_pengurus':label==='Nomor HP orang tua'?'hp_ortu':label.toLowerCase(),value))))))),
     (member.surat||[]).length>0&&h('section',{class:'member-detail-section'},h('h3',{},'Foto Surat Sambung'),...(member.surat||[]).map((id,index)=>h('a',{class:'member-file-link',...memberMediaAttributes(id,'href'),target:'_blank',rel:'noopener'},icon('attachment',16),h('span',{},'Buka lampiran '+(index+1))))),
-    S.admin&&h('div',{class:'member-detail-actions'},!isAlumni(member)&&h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',16),h('span',{},'Pindahkan anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
+    S.admin&&h('div',{class:'member-detail-actions'},!isAlumni(member)&&h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',16),h('span',{},'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
     /* Penampil foto besar kartu ID: klik foto di kartu membuka lapisan ini;
        mengetuk bidang di luar foto menutupnya (tanpa tombol X, mengikuti
        pola penampil foto nota di Laporan Keuangan). */
     S.idPhoto&&h('div',{class:'fin-lightbox',onclick:()=>{S.idPhoto=null;render()}},h('img',{...memberMediaAttributes(S.idPhoto,'src'),alt:'Foto '+(member.nama||'anggota')+' ukuran besar',onclick:ev=>ev.stopPropagation()})),
     /* Panel Pindah anggota (tombol Pindah di kartu ini) */
-    pindahAnggotaDialog()
+    pindahAnggotaDialog(),
+    /* Panel konfirmasi Hapus anggota (tombol Hapus di kartu ini) */
+    hapusAnggotaDialog()
   );
 }
 
