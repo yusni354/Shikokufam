@@ -32,12 +32,15 @@ function vMembers(){
   }
   function draw(){
     const query=(S.memberQuery||'').trim().toLowerCase();
-    const rows=S.members.filter(member=>
+    /* Daftar ini hanya anggota AKTIF: anggota yang sudah dipindah
+       ke Alumni tidak tampil di sini lagi (lihat halaman Alumni). */
+    const aktif=anggotaAktifList();
+    const rows=aktif.filter(member=>
       (!query||[member.nama,member.wa,member.kota,member.wilayah,member.pref,member.kode].some(value=>String(value||'').toLowerCase().includes(query)))
     ).sort((a,b)=>(a.nama||'').localeCompare(b.nama||'','id'));
-    count.textContent='Menampilkan '+rows.length+' dari '+S.members.length+' anggota';
+    count.textContent='Menampilkan '+rows.length+' dari '+aktif.length+' anggota aktif';
     if(!rows.length){
-      list.replaceChildren(h('div',{class:'member-empty'},icon(S.members.length?'search':'users',25),h('b',{},S.members.length?'Anggota tidak ditemukan':'Belum ada data anggota'),h('p',{},S.members.length?'Coba kata kunci yang lain.':'Data anggota yang ditambahkan akan tampil di sini.')));
+      list.replaceChildren(h('div',{class:'member-empty'},icon(aktif.length?'search':'users',25),h('b',{},aktif.length?'Anggota tidak ditemukan':'Belum ada data anggota'),h('p',{},aktif.length?'Coba kata kunci yang lain.':'Data anggota yang ditambahkan akan tampil di sini.')));
       return;
     }
     /* Kelompokkan hasil menurut wilayah. Urutan kelompok mengikuti
@@ -85,6 +88,61 @@ function vMembers(){
     count,list
   ];
 }
+/* ===== Halaman Alumni =====
+   Daftar anggota yang sudah dipindahkan ke alumni dari Kartu ID
+   mereka (tombol Pindah, khusus Pengurus & Admin Utama). Tiap kartu
+   menampilkan foto, nama, wilayah asal (wilayah saat dipindahkan),
+   dan keterangan alumni-nya: 'Pulang' atau 'Pindah kelompok',
+   lengkap dengan tanggal dipindahkannya bila tercatat. Kartu di
+   halaman ini tidak membuka detail — halaman ini murni daftar. */
+function vAlumni(){
+  const search=h('input',{type:'search',placeholder:'Cari nama alumni atau wilayah asal'});
+  search.value=S.alumniQuery||'';
+  const ketSel=h('select',{'aria-label':'Saring keterangan alumni'},
+    h('option',{value:''},'Semua keterangan'),
+    h('option',{value:'Pulang'},'Pulang'),
+    h('option',{value:'Pindah kelompok'},'Pindah kelompok'));
+  ketSel.value=S.alumniFilterKet||'';
+  const count=h('p',{class:'member-results-count'}),list=h('div',{class:'alumni-list'});
+  function alumniCard(member){
+    const asal=alumniWilayahAsal(member),ket=alumniKeterangan(member);
+    const tanggal=String(member.alumniTanggal||'').trim();
+    const tanggalLabel=tanggal?(()=>{const d=new Date(tanggal+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})})():'';
+    return h('article',{class:'member-card alumni-card',style:'--region-color:'+regionColor(asal==='Tanpa Wilayah'?'Belum dipilih':asal)},
+      member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'alumni')}):h('div',{class:'member-avatar member-avatar-placeholder'},(member.nama||'?').trim().slice(0,1).toUpperCase()),
+      h('div',{class:'alumni-card-info'},
+        h('b',{class:'alumni-name'},(member.nama||'Nama belum diisi').toUpperCase()),
+        h('small',{},'Wilayah asal: '+asal),
+        h('div',{class:'alumni-badges'},
+          ket?h('span',{class:'alumni-ket-badge '+(ket==='Pulang'?'ket-pulang':'ket-pindah')},ket):null,
+          tanggalLabel?h('span',{class:'alumni-date'},tanggalLabel):null)));
+  }
+  function draw(){
+    const query=(S.alumniQuery||'').trim().toLowerCase();
+    const semua=alumniList();
+    const rows=semua.filter(member=>
+      (!S.alumniFilterKet||alumniKeterangan(member)===S.alumniFilterKet)&&
+      (!query||[member.nama,alumniWilayahAsal(member),alumniKeterangan(member)].some(value=>String(value||'').toLowerCase().includes(query)))
+    ).sort((a,b)=>((b.alumniAt||b.at||0)-(a.alumniAt||a.at||0))||(a.nama||'').localeCompare(b.nama||'','id'));
+    const jmlPulang=semua.filter(member=>alumniKeterangan(member)==='Pulang').length;
+    const jmlPindah=semua.length-jmlPulang;
+    count.textContent=semua.length?('Menampilkan '+rows.length+' dari '+semua.length+' alumni · '+jmlPulang+' Pulang · '+jmlPindah+' Pindah kelompok'):'';
+    if(!rows.length){
+      list.replaceChildren(h('div',{class:'member-empty'},icon(semua.length?'search':'graduation',25),h('b',{},semua.length?'Alumni tidak ditemukan':'Belum ada alumni'),h('p',{},semua.length?'Coba kata kunci atau keterangan yang lain.':'Anggota yang dipindahkan ke alumni dari Kartu ID-nya akan tampil di sini.')));
+      return;
+    }
+    list.replaceChildren(...rows.map(alumniCard));
+  }
+  search.oninput=()=>{S.alumniQuery=search.value;draw()};
+  ketSel.onchange=()=>{S.alumniFilterKet=ketSel.value;draw()};
+  draw();
+  return [
+    h('div',{class:'member-page-heading'},h('div',{},h('p',{class:'member-eyebrow'},'KOMUNITAS SHIKOKU FAMILY'),h('h1',{},'Alumni'))),
+    guard(),
+    h('div',{class:'member-toolbar'},search,h('div',{class:'member-filters'},ketSel)),
+    count,list
+  ];
+}
 /* Umur dihitung dari tanggal lahir setiap kali ditampilkan, jadi bertambah sendiri tepat pada hari ulang tahun */
 function memberAge(member){
   const match=String(member?.lahir||'').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -125,6 +183,90 @@ function hydrateMemberQrCodes(){
     }
   });
 }
+/* ===== Panel PINDAH anggota (dibuka tombol Pindah di Kartu ID) =====
+   Hanya untuk Pengurus & Admin Utama (S.admin). Dua pilihan:
+   1) 'Pindah Wilayah' — pilih wilayah tujuan dari daftar wilayah
+      yang berlaku sekarang (wilayahEfektif, sama seperti dropdown
+      formulir anggota); hanya field wilayah anggota yang berubah,
+      anggota tetap aktif.
+   2) 'Pindah ke Alumni' — pengelola wajib memilih keterangan
+      'Pulang' atau 'Pindah kelompok'; anggota ditandai alumni
+      (lihat isAlumni di member-utils.js), hilang dari daftar
+      anggota aktif, dan tampil di halaman Alumni.
+   Panel memakai pola aplikasi: lapisan confirm-overlay, mengetuk
+   bidang di luar kotak menutupnya, tanpa tombol X.
+   Keadaan panel: S.memberMove = {id, tahap:'pilih'|'wilayah'|
+   'alumni', keterangan}. */
+function pindahAnggotaDialog(){
+  const mv=S.memberMove;
+  if(!mv)return null;
+  if(!S.admin){S.memberMove=null;return null}
+  const member=(S.members||[]).find(m=>String(m.id)===String(mv.id));
+  if(!member||isAlumni(member)){S.memberMove=null;return null}
+  const tutup=()=>{S.memberMove=null;render()};
+  const wilayahSekarang=memberRegion(member);
+  const nama=member.nama||'Anggota';
+  let isi=null;
+  if(mv.tahap==='wilayah'){
+    const tujuan=wilayahEfektif().map(([name])=>name).filter(name=>name.toLowerCase()!==wilayahSekarang.toLowerCase());
+    let pilihan='';
+    const sel=h('select',{'aria-label':'Wilayah tujuan'},
+      h('option',{value:''},'Pilih wilayah tujuan'),
+      ...tujuan.map(name=>h('option',{value:name},name)));
+    sel.onchange=()=>{pilihan=sel.value};
+    isi=[
+      h('b',{class:'confirm-title'},'Pindah Wilayah'),
+      h('p',{class:'confirm-text'},nama+' saat ini di wilayah '+wilayahSekarang+'. Pilih wilayah tujuan — anggota tetap aktif, hanya wilayahnya yang berubah.'),
+      h('label',{class:'lb'},'Wilayah tujuan',sel),
+      h('div',{class:'fl confirm-actions'},
+        h('button',{type:'button',class:'btn s',onclick:()=>{mv.tahap='pilih';render()}},'← Kembali'),
+        h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'),
+        h('button',{type:'button',class:'btn',onclick:async()=>{
+          const target=pilihan||sel.value;
+          if(!target){alert('Pilih wilayah tujuan terlebih dahulu.');return}
+          try{
+            await S.db.collection('members').doc(member.id).update({wilayah:target.toUpperCase()});
+            if(S.detail&&String(S.detail.id)===String(member.id))S.detail={...S.detail,wilayah:target.toUpperCase()};
+            S.memberMove=null;render();
+          }catch(e){console.error(e);alert('Gagal memindahkan anggota: '+(e.message||'periksa koneksi'))}
+        }},'Pindahkan'))
+    ];
+  }else if(mv.tahap==='alumni'){
+    isi=[
+      h('b',{class:'confirm-title'},'Pindah ke Alumni'),
+      h('p',{class:'confirm-text'},nama+' (wilayah '+wilayahSekarang+') akan berhenti tampil di daftar anggota aktif dan tercatat di halaman Alumni. Pilih keterangannya:'),
+      h('div',{class:'role-opts'},
+        h('button',{type:'button',class:'role-opt'+(mv.keterangan==='Pulang'?' on':''),onclick:()=>{mv.keterangan='Pulang';render()}},h('b',{},'Pulang'),h('small',{},'Pulang ke Indonesia — selesai tinggal di Jepang.')),
+        h('button',{type:'button',class:'role-opt'+(mv.keterangan==='Pindah kelompok'?' on':''),onclick:()=>{mv.keterangan='Pindah kelompok';render()}},h('b',{},'Pindah kelompok'),h('small',{},'Pindah ke kelompok atau komunitas lain.'))),
+      h('div',{class:'fl confirm-actions'},
+        h('button',{type:'button',class:'btn s',onclick:()=>{mv.tahap='pilih';render()}},'← Kembali'),
+        h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'),
+        h('button',{type:'button',class:'btn',onclick:async()=>{
+          const ket=mv.keterangan;
+          if(ket!=='Pulang'&&ket!=='Pindah kelompok'){alert('Pilih keterangan terlebih dahulu: Pulang atau Pindah kelompok.');return}
+          const kini=new Date();
+          const tanggal=[kini.getFullYear(),String(kini.getMonth()+1).padStart(2,'0'),String(kini.getDate()).padStart(2,'0')].join('-');
+          try{
+            await S.db.collection('members').doc(member.id).update({alumni:true,alumniKeterangan:ket,alumniWilayahAsal:wilayahSekarang==='Belum dipilih'?'':wilayahSekarang,alumniTanggal:tanggal,alumniAt:Date.now()});
+            S.memberMove=null;
+            go('alumni');
+          }catch(e){console.error(e);alert('Gagal memindahkan anggota ke alumni: '+(e.message||'periksa koneksi'))}
+        }},'Pindah ke Alumni'))
+    ];
+  }else{
+    isi=[
+      h('b',{class:'confirm-title'},'Pindahkan Anggota'),
+      h('p',{class:'confirm-text'},nama+' · wilayah '+wilayahSekarang),
+      h('div',{class:'role-opts'},
+        h('button',{type:'button',class:'role-opt',onclick:()=>{mv.tahap='wilayah';render()}},h('b',{},'Pindah Wilayah'),h('small',{},'Pindahkan ke wilayah lain — anggota tetap aktif.')),
+        h('button',{type:'button',class:'role-opt',onclick:()=>{mv.tahap='alumni';mv.keterangan=mv.keterangan||'';render()}},h('b',{},'Pindah ke Alumni'),h('small',{},'Catat sebagai alumni dengan keterangan Pulang atau Pindah kelompok.'))),
+      h('div',{class:'fl confirm-actions'},
+        h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'))
+    ];
+  }
+  return h('div',{class:'confirm-overlay',onclick:tutup},
+    h('div',{class:'card confirm-card pindah-card',onclick:ev=>ev.stopPropagation()},...isi));
+}
 function detailCard(){
   const member=S.detail,area=memberRegion(member),code=memberCode(member);
   /* Baris 'Posisi pin di peta': isi field-nya TIDAK ditampilkan di sini.
@@ -141,9 +283,16 @@ function detailCard(){
     ['Alamat & Pekerjaan di Jepang',[['Kode pos',member.kodepos],['Alamat',member.alamat_jp],['Stasiun',member.stasiun],['Status visa',member.tinggal],['Bidang pekerjaan',member.bidang],['Perusahaan',member.perusahaan],['Posisi pin di peta',linkPosisiPinDetail]]],
     ['Catatan',[['Catatan',member.catatan]]]
   ];
+  /* Alumni yang kartunya dibuka (mis. dari Peta): status alumninya
+     ikut ditampilkan di kartu, lengkap dengan keterangan & wilayah
+     asalnya. */
+  if(isAlumni(member))sections.push(['Status Alumni',[['Keterangan',alumniKeterangan(member)],['Wilayah asal',alumniWilayahAsal(member)],['Tanggal menjadi alumni',member.alumniTanggal]]]);
   const qrValue=memberQrValue(member);
   return h('section',{class:'member-profile-page',style:'--region-color:'+regionColor(area)},
     h('div',{class:'member-profile-toolbar'},h('button',{class:'btn s',onclick:()=>kembaliDariDetailAnggota()},'← Kembali'),
+      /* Tombol Pindah: hanya Pengurus & Admin Utama, dan hanya untuk
+         anggota yang masih aktif (bukan alumni). */
+      S.admin&&!isAlumni(member)&&h('button',{class:'btn s',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',15),h('span',{},'Pindah')),
       S.admin&&h('button',{class:'btn s btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',15),h('span',{},'Edit data'))),
     h('article',{class:'member-id-card'},
       h('div',{class:'member-id-banner'},h('span',{},'SHIKOKU FAMILY'),h('span',{class:'member-region-tag'},area)),
@@ -153,11 +302,13 @@ function detailCard(){
       h('div',{class:'member-id-barcode'},h('b',{class:'member-barcode-label'},'QR CODE ABSENSI'),qrValue?h('img',{class:'member-qr-code','data-member-qr':qrValue,alt:'QR code untuk ID anggota'}):h('p',{class:'member-barcode-help'},'ID anggota belum tersedia.'),h('small',{class:'member-barcode-help','data-member-qr-status':'true'},qrValue?'Membuat QR code...':'QR code akan tersedia setelah ID anggota tersimpan.'))),
     ...sections.filter(([,rows])=>rows.some(([,value])=>value)).map(([title,rows])=>h('section',{class:'member-detail-section'},h('h3',{},title.toUpperCase()),h('div',{class:'member-detail-grid'},...rows.filter(([,value])=>value).map(([label,value])=>h('div',{class:'member-detail-item'},h('small',{},label.toUpperCase()),h('span',{},label==='Posisi pin di peta'?value:memberValue(label==='Nomor HP / WhatsApp'?'wa':label==='Nomor HP pengurus daerah'?'hp_pengurus':label==='Nomor HP orang tua'?'hp_ortu':label.toLowerCase(),value))))))),
     (member.surat||[]).length>0&&h('section',{class:'member-detail-section'},h('h3',{},'Foto Surat Sambung'),...(member.surat||[]).map((id,index)=>h('a',{class:'member-file-link',...memberMediaAttributes(id,'href'),target:'_blank',rel:'noopener'},icon('attachment',16),h('span',{},'Buka lampiran '+(index+1))))),
-    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
+    S.admin&&h('div',{class:'member-detail-actions'},!isAlumni(member)&&h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',16),h('span',{},'Pindahkan anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
     /* Penampil foto besar kartu ID: klik foto di kartu membuka lapisan ini;
        mengetuk bidang di luar foto menutupnya (tanpa tombol X, mengikuti
        pola penampil foto nota di Laporan Keuangan). */
-    S.idPhoto&&h('div',{class:'fin-lightbox',onclick:()=>{S.idPhoto=null;render()}},h('img',{...memberMediaAttributes(S.idPhoto,'src'),alt:'Foto '+(member.nama||'anggota')+' ukuran besar',onclick:ev=>ev.stopPropagation()}))
+    S.idPhoto&&h('div',{class:'fin-lightbox',onclick:()=>{S.idPhoto=null;render()}},h('img',{...memberMediaAttributes(S.idPhoto,'src'),alt:'Foto '+(member.nama||'anggota')+' ukuran besar',onclick:ev=>ev.stopPropagation()})),
+    /* Panel Pindah anggota (tombol Pindah di kartu ini) */
+    pindahAnggotaDialog()
   );
 }
 

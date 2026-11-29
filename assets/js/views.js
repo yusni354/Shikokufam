@@ -3,6 +3,7 @@ const V={
   landing:vHome,
   dash:vDash,
   members:vMembers,
+  alumni:vAlumni,
   kegiatan:vKegiatan,
   ringkasan:vRingkasan,
   piket:vPiket,

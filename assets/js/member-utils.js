@@ -6,6 +6,37 @@ function memberRegion(member){
   if(legacy)return legacy;
   return known(member.wilayah)||inferJapanLocation(member.alamat_jp,member.kota,member.kec_jp,member.kodepos,member.pref,member.wilayah)?.wilayah||'Belum dipilih';
 }
+/* ===== Alumni anggota =====
+   Anggota menjadi alumni lewat tombol Pindah di Kartu ID-nya
+   (khusus Pengurus & Admin Utama). Keadaan alumni disimpan pada
+   dokumen anggota yang sama di koleksi 'members':
+   - alumni: true
+   - alumniKeterangan: 'Pulang' | 'Pindah kelompok' (dipilih
+     pengelola saat memindahkan)
+   - alumniWilayahAsal: wilayah anggota saat dipindahkan (potret,
+     supaya keterangan wilayah asal tidak berubah bila datanya
+     kelak diedit)
+   - alumniTanggal (YYYY-MM-DD) & alumniAt (cap waktu) saat
+     dipindahkan.
+   Alumni TIDAK tampil lagi di daftar anggota aktif; mereka tampil
+   di halaman Alumni. */
+function isAlumni(member){
+  return !!member&&(member.alumni===true||String(member.status_keanggotaan||'').trim().toLowerCase()==='alumni');
+}
+function anggotaAktifList(){return (S.members||[]).filter(member=>!isAlumni(member))}
+function alumniList(){return (S.members||[]).filter(member=>isAlumni(member))}
+function alumniKeterangan(member){
+  const raw=String(member&&member.alumniKeterangan||'').trim().toLowerCase();
+  if(raw.includes('pindah'))return 'Pindah kelompok';
+  if(raw.includes('pulang'))return 'Pulang';
+  return String(member&&member.alumniKeterangan||'').trim();
+}
+function alumniWilayahAsal(member){
+  const asal=String(member&&member.alumniWilayahAsal||'').trim();
+  if(asal)return asal;
+  const area=member?memberRegion(member):'';
+  return area&&area!=='Belum dipilih'?area:'Tanpa Wilayah';
+}
 /* Wilayah lama yang sudah dihapus: Okayama -> Marugame;
    Kagawa -> wilayah terdekat dari alamat (fallback Takamatsu) */
 function legacyRegionTarget(member){
