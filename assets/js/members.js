@@ -369,16 +369,11 @@ function detailCard(){
   if(isAlumni(member))sections.push(['Status Alumni',[['Keterangan',alumniKeterangan(member)],['Wilayah asal',alumniWilayahAsal(member)],['Tanggal menjadi alumni',member.alumniTanggal]]]);
   const qrValue=memberQrValue(member);
   return h('section',{class:'member-profile-page',style:'--region-color:'+regionColor(area)},
-    h('div',{class:'member-profile-toolbar'},h('button',{class:'btn s',onclick:()=>kembaliDariDetailAnggota()},'← Kembali'),
-      /* Tombol Pindah: hanya Pengurus & Admin Utama. Untuk anggota
-         aktif membuka pilihan Pindah Wilayah / Pindah ke Alumni;
-         untuk alumni membuka panel Kembalikan ke Anggota Aktif
-         (pilih wilayah tujuan, status alumni terhapus). */
-      S.admin&&h('button',{class:'btn s',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',15),h('span',{},'Pindah')),
-      /* Tombol Hapus: hanya Pengurus & Admin Utama; tampil juga untuk
-         alumni (kartu yang dibuka dari halaman Alumni / Peta). */
-      S.admin&&h('button',{class:'btn s btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',15),h('span',{},'Hapus')),
-      S.admin&&h('button',{class:'btn s btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',15),h('span',{},'Edit data'))),
+    /* Bilah atas kartu kini hanya berisi tombol Kembali. Semua tombol
+       aksi (Pindah, Hapus, Edit — khusus Pengurus & Admin Utama) sudah
+       dipindah ke baris aksi di bagian bawah kartu (.member-detail-actions)
+       supaya tampilan atas kartu lebih rapi. */
+    h('div',{class:'member-profile-toolbar'},h('button',{class:'btn s',onclick:()=>kembaliDariDetailAnggota()},'← Kembali')),
     h('article',{class:'member-id-card'},
       h('div',{class:'member-id-banner'},h('span',{},'SHIKOKU FAMILY'),h('span',{class:'member-region-tag'},area)),
       h('div',{class:'member-id-main'},
@@ -387,7 +382,7 @@ function detailCard(){
       h('div',{class:'member-id-barcode'},h('b',{class:'member-barcode-label'},'QR CODE ABSENSI'),qrValue?h('img',{class:'member-qr-code','data-member-qr':qrValue,alt:'QR code untuk ID anggota'}):h('p',{class:'member-barcode-help'},'ID anggota belum tersedia.'),h('small',{class:'member-barcode-help','data-member-qr-status':'true'},qrValue?'Membuat QR code...':'QR code akan tersedia setelah ID anggota tersimpan.'))),
     ...sections.filter(([,rows])=>rows.some(([,value])=>value)).map(([title,rows])=>h('section',{class:'member-detail-section'},h('h3',{},title.toUpperCase()),h('div',{class:'member-detail-grid'},...rows.filter(([,value])=>value).map(([label,value])=>h('div',{class:'member-detail-item'},h('small',{},label.toUpperCase()),h('span',{},label==='Posisi pin di peta'?value:memberValue(label==='Nomor HP / WhatsApp'?'wa':label==='Nomor HP pengurus daerah'?'hp_pengurus':label==='Nomor HP orang tua'?'hp_ortu':label.toLowerCase(),value))))))),
     (member.surat||[]).length>0&&h('section',{class:'member-detail-section'},h('h3',{},'Foto Surat Sambung'),...(member.surat||[]).map((id,index)=>h('a',{class:'member-file-link',...memberMediaAttributes(id,'href'),target:'_blank',rel:'noopener'},icon('attachment',16),h('span',{},'Buka lampiran '+(index+1))))),
-    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',16),h('span',{},isAlumni(member)?'Kembalikan ke anggota aktif':'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
+    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',16),h('span',{},isAlumni(member)?'Kembalikan ke anggota aktif':'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
     /* Penampil foto besar kartu ID: klik foto di kartu membuka lapisan ini;
        mengetuk bidang di luar foto menutupnya (tanpa tombol X, mengikuti
        pola penampil foto nota di Laporan Keuangan). */

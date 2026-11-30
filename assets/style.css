@@ -2833,3 +2833,17 @@ input,textarea,select{padding:8px 11px}
    (aksi-menu-item-danger / org-icon-btn-danger). */
 .btn.btn-danger{color:#b03a3a;border-color:#ecc9c9;background:#fdf1f1;box-shadow:none}
 .btn.btn-danger:hover{background:#fbe3e3}
+/* ===== Kartu ID anggota: tombol dibuat minimalis & berkumpul di bawah.
+   Bilah atas kartu kini hanya berisi tombol Kembali; semua aksi
+   (Pindah/Kembalikan, Hapus, Edit) ada di satu baris bawah kartu
+   (.member-detail-actions). Gaya tombol di kartu ini: datar, garis
+   tepi tipis 1px, tanpa bayangan, ukuran & radius seragam. ===== */
+.member-profile-page .member-profile-toolbar .btn.s{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:10px;padding:7px 13px;font-weight:600}
+.member-profile-page .member-profile-toolbar .btn.s *{color:inherit}
+.member-profile-page .member-profile-toolbar .btn.s:hover{background:var(--card)}
+.member-profile-page .member-detail-actions .btn{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none;border-radius:10px;padding:9px 15px;font-weight:600;font-size:13.5px;min-height:0}
+.member-profile-page .member-detail-actions .btn *{color:inherit}
+.member-profile-page .member-detail-actions .btn:hover{background:#eef4f7}
+.member-profile-page .member-detail-actions .btn.btn-danger{color:#b03a3a;border-color:#e3b7b7;background:var(--card)}
+.member-profile-page .member-detail-actions .btn.btn-danger *{color:#b03a3a}
+.member-profile-page .member-detail-actions .btn.btn-danger:hover{background:#fdf1f1}
