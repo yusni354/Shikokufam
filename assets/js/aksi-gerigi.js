@@ -98,6 +98,14 @@ function aksiMenuAktif(){
     const user=(S.approvedUsers||[]).find(x=>String(x.id)===String(m.id));
     if(!user){S.aksiMenu=null;return null}
     const items=[];
+    /* Ganti peran bolak-balik Anggota <-> Pengurus, mengikuti peran
+       akun itu sekarang. Akun sendiri tidak ditawari perubahan peran
+       (admin utama yang sedang masuk tidak menurunkan dirinya sendiri
+       dari panel ini), dan akun admin utama tidak diubah lewat sini. */
+    if(S.mainAdmin&&!user.is_main_admin&&user.id!==S.uid){
+      if(user.role==='admin')items.push({label:'Jadikan Anggota',icon:'users',aksi:()=>{S.approvalDialog={jenis:'jadikan-anggota',user:{id:user.id,name:user.name,email:user.email,role:user.role,is_main_admin:user.is_main_admin}};render()}});
+      else items.push({label:'Jadikan Pengurus',icon:'users',aksi:()=>{S.approvalDialog={jenis:'jadikan-pengurus',user:{id:user.id,name:user.name,email:user.email,role:user.role,is_main_admin:user.is_main_admin}};render()}});
+    }
     if(S.mainAdmin&&!user.is_main_admin)items.push({label:'Jadikan Admin Utama',icon:'shield',aksi:()=>{S.approvalDialog={jenis:'utama',user:{id:user.id,name:user.name,email:user.email,is_main_admin:user.is_main_admin}};render()}});
     if(S.mainAdmin&&user.id!==S.uid)items.push({label:'Hapus Akun',icon:'trash',danger:true,aksi:()=>{S.approvalDialog={jenis:'hapus',user:{id:user.id,name:user.name,email:user.email}};render()}});
     return aksiMenuLapisan('Pengaturan Akun',(user.name||'Nama belum diisi')+' · '+(user.email||'-'),items);

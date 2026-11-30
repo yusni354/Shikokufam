@@ -221,84 +221,6 @@ function kotakRiwayatUnduhanApk(){
   }
   return box(...anak);
 }
-/* ===== Jadikan Anggota sebagai Pengurus (kotak di halaman Pengaturan) =====
-   Khusus admin utama — halaman Pengaturan sendiri hanya bisa dibuka
-   admin utama, jadi kotak ini otomatis khusus admin utama juga.
-   Isinya daftar akun yang SUDAH DISETUJUI dan masih berperan Anggota:
-   sumbernya daftar akun disetujui yang sama dengan halaman Persetujuan
-   Akun (S.approvedUsers dari loadPendingUsers di map.js), disaring
-   keluar yang sudah Pengurus (role 'admin') dan Admin Utama
-   (is_main_admin). Mekanisme perannya sama persis dengan pengelolaan
-   peran di Persetujuan Akun: Pengurus = role 'admin' +
-   is_main_admin false pada profil akun orang itu. Sesudah berhasil,
-   daftar dimuat ulang sehingga orang itu hilang dari kotak ini dan
-   hak akses Pengurusnya berlaku seperti pengurus lain. */
-function anggotaBisaJadiPengurus(){
-  return [...(S.approvedUsers||[])]
-    .filter(user=>user&&user.id&&!user.is_main_admin&&user.role!=='admin')
-    .sort((a,b)=>String(a.name||a.email||'').localeCompare(String(b.name||b.email||''),'id'));
-}
-async function jadikanPengurus(target){
-  if(!S.mainAdmin||!target||!target.id)return;
-  if(!S.supabase){
-    const users=localUsers();
-    const akun=users.find(user=>user.id===target.id);
-    if(!akun){alert('Akun tidak ditemukan.');return}
-    akun.role='admin';akun.is_main_admin=false;
-    try{saveLocalUsers(users)}catch(e){alert('Gagal menjadikan pengurus: '+e.message);return}
-    const dir=(S.userDirectory||[]).find(user=>user.id===target.id);
-    if(dir){dir.role='admin';dir.is_main_admin=false}
-    await loadPendingUsers();render();
-    return;
-  }
-  const {error}=await S.supabase.from('profiles').update({role:'admin',is_main_admin:false}).eq('id',target.id);
-  if(error){alert('Gagal menjadikan pengurus: '+error.message);return}
-  const dir=(S.userDirectory||[]).find(user=>user.id===target.id);
-  if(dir){dir.role='admin';dir.is_main_admin=false}
-  await loadPendingUsers();render();
-}
-/* Panel konfirmasi 'Jadikan Pengurus': pola standar aplikasi —
-   lapisan confirm-overlay tanpa tombol X; mengetuk bidang di luar
-   kotak atau tombol Batal menutupnya, isi kotak tidak ikut menutup. */
-function dialogJadikanPengurus(){
-  const d=S.jadikanPengurusDialog;
-  if(!d||!d.user)return null;
-  const tutup=()=>{S.jadikanPengurusDialog=null;render()};
-  const nama=d.user.name||'Nama belum diisi';
-  return h('div',{class:'confirm-overlay',onclick:tutup},
-    h('div',{class:'card confirm-card',onclick:ev=>ev.stopPropagation()},
-      h('b',{class:'confirm-title'},'Jadikan Pengurus'),
-      h('p',{class:'confirm-text'},nama+' ('+(d.user.email||'-')+') akan menjadi Pengurus. Ia akan dapat mengelola data, kegiatan, dan menyetujui akun baru, sama seperti pengurus lain. Lanjutkan?'),
-      h('div',{class:'fl confirm-actions'},
-        h('button',{class:'btn s',onclick:tutup},'Batal'),
-        h('button',{class:'btn',onclick:async()=>{const user=d.user;S.jadikanPengurusDialog=null;await jadikanPengurus(user)}},'Jadikan Pengurus'))));
-}
-let jadikanPengurusAutoDiminta=false;
-function kotakJadikanPengurus(){
-  /* Daftar akun disetujui biasanya sudah termuat sejak masuk; bila
-     masih kosong saat kotak ini digambar, minta muat sekali supaya
-     daftarnya tidak tampil kosong hanya karena belum sempat termuat. */
-  if(!(S.approvedUsers||[]).length&&!jadikanPengurusAutoDiminta&&typeof loadPendingUsers==='function'){
-    jadikanPengurusAutoDiminta=true;
-    setTimeout(()=>{loadPendingUsers().then(()=>{if(S.view==='pengaturan')renderDariData()}).catch(()=>{})},60);
-  }
-  const daftar=anggotaBisaJadiPengurus();
-  const anak=[
-    h('div',{class:'notif-head'},
-      h('b',{},icon('users',18),h('span',{},' Jadikan Anggota sebagai Pengurus'))),
-    h('p',{class:'sub',style:'margin-top:8px'},'Daftar akun yang sudah disetujui dan masih berperan sebagai Anggota. Tekan tombol di samping nama untuk menjadikannya Pengurus.')
-  ];
-  if(!daftar.length){
-    anak.push(h('p',{class:'warn',style:'margin:10px 0 2px'},'Tidak ada anggota yang bisa dijadikan pengurus saat ini. Semua akun yang sudah disetujui sudah menjadi Pengurus atau Admin Utama.'));
-  }else{
-    daftar.forEach(user=>{
-      anak.push(h('div',{class:'sec-row'},
-        h('div',{class:'sec-row-main'},h('b',{},user.name||'Nama belum diisi'),h('small',{style:'display:block'},user.email||'-')),
-        h('button',{class:'btn s',style:'flex:none',onclick:()=>{S.jadikanPengurusDialog={user:{id:user.id,name:user.name,email:user.email}};render()}},'Jadikan Pengurus')));
-    });
-  }
-  return box(...anak);
-}
 /* ===== Penyimpanan & Berkas (kotak di halaman Pengaturan) =====
    Semua angka DIHITUNG dari data sungguhan saat halaman dibuka atau
    tombol Hitung Ulang ditekan — tidak ada angka tebakan:
@@ -497,15 +419,13 @@ function vPengaturan(){
     ...(typeof barisNotifikasiPush==='function'?[barisNotifikasiPush()].filter(Boolean):[]),
     kotakNotifAnggotaBaru(),
     kotakRiwayatUnduhanApk(),
-    kotakJadikanPengurus(),
     box(h('b',{},'Pesan sambutan di Home'),
       inp,
       h('div',{class:'fl'},h('button',{class:'btn',onclick:async()=>{
         try{await saveSambutanPesan(inp.value.trim());alert('Pesan sambutan disimpan.');render()}
         catch(e){alert('Gagal menyimpan pesan: '+(e.message||'periksa koneksi'))}
       }},'Simpan'))),
-    kotakPenyimpanan(),
-    dialogJadikanPengurus()];
+    kotakPenyimpanan()];
 }
 /* Maskot Home: VIDEO transparan pilihan pengguna — karakter dari
    video yang dipilihnya, latarnya sudah dipisahkan dengan AI menjadi

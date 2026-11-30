@@ -236,6 +236,36 @@ async function jadikanAdminUtama(target){
   S.mainAdmin=false;S.admin=true;
   await loadPendingUsers();render();
 }
+/* Ganti peran akun yang SUDAH disetujui antara Pengurus dan Anggota
+   (bolak-balik) dari panel Pengaturan Akun di halaman Persetujuan:
+   Anggota -> Pengurus memakai peran yang sama seperti persetujuan
+   (role 'admin' + is_main_admin false), dan Pengurus -> Anggota
+   mengembalikannya ke role 'member'. Khusus admin utama yang sedang
+   masuk; akun admin utama tidak diubah lewat jalur ini, dan akun
+   sendiri tidak bisa diubah perannya dari panel ini (penurunan peran
+   diri sendiri tidak ditawarkan). */
+async function ubahPeranAkun(target,peranBaru){
+  if(!S.mainAdmin||!target||!target.id)return;
+  if(target.is_main_admin)return;
+  if(target.id===S.uid)return;
+  const roleBaru=peranBaru==='admin'?'admin':'member';
+  if(!S.supabase){
+    const users=localUsers();
+    const akun=users.find(user=>user.id===target.id);
+    if(!akun){alert('Akun tidak ditemukan.');return}
+    akun.role=roleBaru;akun.is_main_admin=false;
+    try{saveLocalUsers(users)}catch(e){alert('Gagal mengubah peran: '+e.message);return}
+    const dir=(S.userDirectory||[]).find(user=>user.id===target.id);
+    if(dir){dir.role=roleBaru;dir.is_main_admin=false}
+    await loadPendingUsers();render();
+    return;
+  }
+  const {error}=await S.supabase.from('profiles').update({role:roleBaru,is_main_admin:false}).eq('id',target.id);
+  if(error){alert('Gagal mengubah peran: '+error.message);return}
+  const dir=(S.userDirectory||[]).find(user=>user.id===target.id);
+  if(dir){dir.role=roleBaru;dir.is_main_admin=false}
+  await loadPendingUsers();render();
+}
 /* Dialog untuk aksi akun: pilihan peran saat menyetujui, konfirmasi
    persetujuan sebagai admin utama, konfirmasi hapus / jadikan admin
    utama. Pola aplikasi — tanpa tombol X; mengetuk bidang di luar kotak
@@ -290,6 +320,16 @@ function dialogKonfirmasiAkun(){
     isi=nama+' akan disetujui sebagai admin utama. '+(namaLama?namaLama+' yang saat ini menjadi admin utama':'Admin utama saat ini')+' akan turun menjadi Pengurus. Lanjutkan?';
     label='Setujui sebagai Admin Utama';
     aksi=async()=>{S.approvalDialog=null;await setApproval(d.user.id,'approved','utama')};
+  }else if(d.jenis==='jadikan-pengurus'){
+    judul='Jadikan Pengurus';
+    isi=nama+' ('+(d.user.email||'-')+') akan menjadi Pengurus. Ia akan dapat mengelola data, kegiatan, dan menyetujui akun baru, sama seperti pengurus lain. Lanjutkan?';
+    label='Jadikan Pengurus';
+    aksi=async()=>{S.approvalDialog=null;await ubahPeranAkun(d.user,'admin')};
+  }else if(d.jenis==='jadikan-anggota'){
+    judul='Jadikan Anggota';
+    isi=nama+' ('+(d.user.email||'-')+') akan kembali menjadi Anggota. Hak akses Pengurusnya akan dicabut. Lanjutkan?';
+    label='Jadikan Anggota';
+    aksi=async()=>{S.approvalDialog=null;await ubahPeranAkun(d.user,'member')};
   }else{
     judul='Jadikan Admin Utama';
     isi=nama+' akan menjadi admin utama. Admin utama saat ini akan turun menjadi Pengurus. Lanjutkan?';
