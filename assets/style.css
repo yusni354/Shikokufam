@@ -1327,6 +1327,14 @@ span.org-mini{display:grid;place-items:center;font-size:14px}
 .org-panel-input{width:100%;max-width:560px;margin:0;padding:8px 10px;border-radius:10px;font-size:14px;font-weight:600}
 .org-row-panel .anggota-picker{max-width:560px}
 .org-panel-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+/* Dua field berdampingan satu baris (nama dapukan + pemegang) pada
+   formulir tambah dapukan dan panel pengaturan dapukan: hemat tempat,
+   label kecil tetap di atas field masing-masing. */
+.org-field-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.org-field-cell{min-width:0}
+.org-field-row .org-panel-label{margin-top:0}
+.org-field-row .org-panel-input{max-width:none}
+.org-field-row .anggota-picker{max-width:none}
 .btn.s.org-panel-hapus{margin-left:auto;color:#b03a3a;border-color:#e3b7b7;background:#fdf1f1}
 .btn.s.org-panel-hapus *{color:#b03a3a}
 .btn.s.org-panel-hapus:hover{background:#fbe3e3}

@@ -1207,10 +1207,13 @@ function orgPanelPengaturan(nodes,node){
   const picker=susunanPilihAnggota(current?current.id:'');
   const anakPanel=[
     h('b',{class:'org-set-judul'},'Pengaturan Dapukan'),
-    h('label',{class:'org-panel-label'},'Nama Dapukan'),
-    inputNama,
-    h('label',{class:'org-panel-label'},'Pemegang Dapukan'),
-    picker,
+    h('div',{class:'org-field-row'},
+      h('div',{class:'org-field-cell'},
+        h('label',{class:'org-panel-label'},'Nama Dapukan'),
+        inputNama),
+      h('div',{class:'org-field-cell'},
+        h('label',{class:'org-panel-label'},'Pemegang Dapukan'),
+        picker)),
     h('div',{class:'org-panel-actions'},
       h('button',{type:'button',class:'btn s',onclick:async()=>{
         const nama=inputNama.value.trim();
@@ -1252,8 +1255,13 @@ function orgTambahInline(grup){
   const selPemegang=susunanPilihAnggota('');
   return h('div',{class:'org-tambah-inline'},
     h('b',{class:'org-set-judul'},'Tambah dapukan di kelompok "'+grup.nama+'"'),
-    input,
-    h('p',{class:'sub',style:'margin:10px 0 8px'},'Pemegang dapukan (boleh dikosongkan dulu):'),selPemegang,
+    h('div',{class:'org-field-row'},
+      h('div',{class:'org-field-cell'},
+        h('label',{class:'org-panel-label'},'Nama dapukan'),
+        input),
+      h('div',{class:'org-field-cell'},
+        h('label',{class:'org-panel-label'},'Pemegang dapukan (boleh dikosongkan dulu)'),
+        selPemegang)),
     h('div',{class:'fl'},
       h('button',{class:'btn s',onclick:async()=>{
         const nama=input.value.trim();
