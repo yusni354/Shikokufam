@@ -14,6 +14,15 @@ function vMembers(){
   const search=h('input',{type:'search',placeholder:'Cari nama, WhatsApp, kota, wilayah, atau nomor anggota'});
   search.value=S.memberQuery||'';
   const count=h('p',{class:'member-results-count'}),list=h('div',{class:'member-groups'});
+  /* Pilihan tampilan daftar: 'grid' (ubin foto + nama seperti selama
+     ini) atau 'nama' (daftar nama sederhana). Pilihan terakhir disimpan
+     di perangkat (localStorage) supaya tidak perlu memilih ulang setiap
+     membuka halaman; bila penyimpanan terblokir, pilihan hanya berlaku
+     selama halaman ini terbuka. */
+  const VIEW_KEY='sf_member_view';
+  let viewMode='grid';
+  try{viewMode=localStorage.getItem(VIEW_KEY)==='nama'?'nama':'grid'}catch(e){}
+  function simpanViewMode(){try{localStorage.setItem(VIEW_KEY,viewMode)}catch(e){/* penyimpanan terblokir: pilihan tetap berlaku sesi ini */}}
   /* Label tampil sebuah wilayah pada kepala kelompok & lencana kartu:
      anggota tanpa wilayah tampil sebagai 'Tanpa Wilayah'. */
   function labelKelompokWilayah(area){return area==='Belum dipilih'?'Tanpa Wilayah':area}
@@ -29,6 +38,18 @@ function vMembers(){
       member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'anggota')}):h('div',{class:'member-avatar member-avatar-placeholder'},(member.nama||'?').trim().slice(0,1).toUpperCase()),
       h('b',{class:'member-tile-name'},(member.nama||'Nama belum diisi').toUpperCase()),
       h('span',{class:'member-region-tag'},labelKelompokWilayah(area).toUpperCase()));
+  }
+  /* Baris untuk tampilan 'Daftar nama': HANYA teks nama + keterangan
+     wilayah kecil di kanannya — tanpa foto dan tanpa kartu. Seluruh
+     baris bisa diketuk untuk membuka kartu ID anggota, sama seperti
+     ubin pada tampilan Grid. */
+  function memberRow(member){
+    const area=memberRegion(member);
+    return h('button',{type:'button',class:'member-name-row',style:'--region-color:'+regionColor(area),title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
+        openMember(member,'members');
+      }},
+      h('span',{class:'member-name-row-name'},(member.nama||'Nama belum diisi').toUpperCase()),
+      h('span',{class:'member-name-row-region'},labelKelompokWilayah(area)));
   }
   function draw(){
     const query=(S.memberQuery||'').trim().toLowerCase();
@@ -65,10 +86,27 @@ function vMembers(){
           h('span',{class:'member-group-dot','aria-hidden':'true'}),
           h('h2',{class:'member-group-title'},label),
           h('span',{class:'member-group-count'},members.length+' anggota')),
-        h('div',{class:'member-grid'},...members.map(memberTile)));
+        viewMode==='nama'
+          ?h('div',{class:'member-name-list'},...members.map(memberRow))
+          :h('div',{class:'member-grid'},...members.map(memberTile)));
     }));
   }
   search.oninput=()=>{S.memberQuery=search.value;draw()};
+  /* Saklar pilihan tampilan di bilah alat, di samping kotak pencarian:
+     dua tombol bersebelahan, yang aktif menyala. Berpindah tampilan
+     menggambar ulang daftar dengan pengelompokan & pencarian yang sama. */
+  const btnGrid=h('button',{type:'button',class:'member-view-btn'},icon('grid',16),h('span',{},'Grid'));
+  const btnNama=h('button',{type:'button',class:'member-view-btn'},icon('list',16),h('span',{},'Daftar nama'));
+  function segarkanToggle(){
+    btnGrid.classList.toggle('aktif',viewMode==='grid');
+    btnNama.classList.toggle('aktif',viewMode==='nama');
+    btnGrid.setAttribute('aria-pressed',String(viewMode==='grid'));
+    btnNama.setAttribute('aria-pressed',String(viewMode==='nama'));
+  }
+  btnGrid.onclick=()=>{if(viewMode!=='grid'){viewMode='grid';simpanViewMode();segarkanToggle();draw()}};
+  btnNama.onclick=()=>{if(viewMode!=='nama'){viewMode='nama';simpanViewMode();segarkanToggle();draw()}};
+  const viewToggle=h('div',{class:'member-view-toggle',role:'group','aria-label':'Pilihan tampilan daftar anggota'},btnGrid,btnNama);
+  segarkanToggle();
   draw();
   if(fokusWilayah){
     /* Datang dari kartu wilayah di Home: gulir ke kelompok wilayah itu
@@ -84,7 +122,7 @@ function vMembers(){
       S.admin&&h('button',{class:'btn',onclick:()=>{S.form={};S.detail=null;S.detailOrigin=null;S.detailReturnView=null;S.formPinAlamatHasil='';render()}},'+ Tambah Anggota')),
     guard(),
     S.detail&&detailCard(),
-    h('div',{class:'member-toolbar'},search),
+    h('div',{class:'member-toolbar'},search,viewToggle),
     count,list
   ];
 }
