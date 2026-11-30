@@ -1,5 +1,5 @@
 /* Daftar wilayah, menu, prefektur, provinsi, dan aturan pengenal lokasi Jepang */
-const WILAYAH=[['Tokushima','#d95763'],['Takamatsu','#3985c6'],['Marugame','#e28b36'],['Zentsuji / Takuma','#8e68b5'],['Kochi','#24947e'],['Matsuyama','#d45e9f'],['Ehime','#6f9e3b'],['Niihama','#6073c4'],['Imazo','#4f772d']];
+const WILAYAH=[['Tokushima','#d95763'],['Takamatsu','#3985c6'],['Marugame','#e28b36'],['Zentsuji / Takuma','#8e68b5'],['Kochi','#24947e'],['Matsuyama','#d45e9f'],['Ehime','#6f9e3b'],['Niihama','#6073c4'],['Imazo','#9c6644']];
 const ALL=[['landing','Home','','','home'],['members','Daftar Anggota','','','users'],['alumni','Alumni','','','graduation'],['kegiatan','Kegiatan','','','calendar'],['ringkasan','Ringkasan & Laporan','','','chart'],['piket','Jadwal Piket','','','brush'],['peta','Peta & Wilayah','','','map'],['musyawarah','Musyawarah','','','notebook'],['keuangan','Laporan Keuangan','','','wallet'],['inventaris','Inventari Benda SB','','','box'],['susunan','Kepengurusan','','','team'],['pesan','Pesan Grup','admin','','messages']];
 const ADMIN_MENU=[['pengaturan','Pengaturan','settings'],['keamanan','Laporan Keamanan','shield'],['approvals','Persetujuan Akun','users']];
 
