@@ -29,6 +29,10 @@ function vMembers(){
   /* Kartu ringkas: HANYA foto, nama, dan lencana wilayah — kota,
      nomor telepon, dan tombol Edit/Hapus TIDAK tampil di muka kartu
      (pengeditan & hapus tetap ada di halaman detail anggota).
+     Foto MEMENUHI seluruh kartu (full-bleed); nama + lencana wilayah
+     melayang di bagian bawah foto di dalam .member-tile-overlay yang
+     bergradasi gelap supaya teks tetap terbaca. Anggota tanpa foto:
+     bidang huruf awalnya juga memenuhi kartu dengan cara yang sama.
      Seluruh badan kartu bisa diklik untuk membuka kartu ID anggota. */
   function memberTile(member){
     const area=memberRegion(member);
@@ -36,8 +40,9 @@ function vMembers(){
         openMember(member,'members');
       }},
       member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'anggota')}):h('div',{class:'member-avatar member-avatar-placeholder'},(member.nama||'?').trim().slice(0,1).toUpperCase()),
-      h('b',{class:'member-tile-name'},(member.nama||'Nama belum diisi').toUpperCase()),
-      h('span',{class:'member-region-tag'},labelKelompokWilayah(area).toUpperCase()));
+      h('div',{class:'member-tile-overlay'},
+        h('b',{class:'member-tile-name'},(member.nama||'Nama belum diisi').toUpperCase()),
+        h('span',{class:'member-region-tag'},labelKelompokWilayah(area).toUpperCase())));
   }
   /* Baris untuk tampilan 'Daftar nama': nomor urut + teks nama saja —
      tanpa foto, tanpa kartu, dan TANPA tulisan wilayah (wilayahnya
