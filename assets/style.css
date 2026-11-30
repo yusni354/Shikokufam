@@ -2850,22 +2850,25 @@ input,textarea,select{padding:8px 11px}
 /* ===== Daftar Anggota: pilihan tampilan Grid / Daftar nama =====
    Saklar dua tombol di bilah alat (di samping kotak pencarian):
    tombol aktif menyala biru, sisanya polos. Tampilan Daftar nama
-   mengganti ubin foto dengan daftar baris nama sederhana dalam satu
-   kartu per kelompok wilayah: teks nama + keterangan wilayah kecil,
-   tanpa foto. Pengelompokan per wilayah & pencarian tidak berubah. */
+   mengganti ubin foto dengan daftar nama sederhana dalam satu
+   kartu per kelompok wilayah: dua kolom kanan-kiri berisi nomor urut
+   + teks nama saja, tanpa foto dan tanpa tulisan wilayah (wilayah
+   sudah tampil sebagai judul kelompok). Pengelompokan per wilayah &
+   pencarian tidak berubah. */
 .member-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .member-toolbar input{flex:1 1 200px;min-width:0}
 .member-view-toggle{display:inline-flex;flex:none;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;background:#e9f1f6}
 .member-view-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:0;border-radius:999px;background:transparent;color:#33566b;font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer}
 .member-view-btn .app-icon{flex:none}
 .member-view-btn.aktif{background:#2f86b8;color:#fff;box-shadow:0 2px 6px rgba(47,134,184,.35)}
-.member-name-list{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:6px 8px 18px rgba(70,95,115,.08);overflow:hidden}
-.member-name-row{display:flex;align-items:center;gap:10px;width:100%;margin:0;padding:11px 14px;border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;text-align:left;cursor:pointer}
+.member-name-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:6px 8px 18px rgba(70,95,115,.08);overflow:hidden}
+.member-name-row{display:flex;align-items:flex-start;gap:7px;width:100%;margin:0;padding:10px 11px;border:0;border-bottom:1px solid var(--line);background:transparent;font:inherit;text-align:left;cursor:pointer}
+.member-name-row:nth-child(odd):not(:last-child){border-right:1px solid var(--line)}
 .member-name-row:last-child{border-bottom:0}
 .member-name-row:hover{background:#f2f7fa}
 .member-name-row:active{background:#e9f1f6}
-.member-name-row-name{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.35;color:#000;overflow-wrap:anywhere}
-.member-name-row-region{flex:none;font-size:11.5px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--region-color,#718096);white-space:nowrap}
+.member-name-row-no{flex:none;min-width:22px;font-size:12.5px;font-weight:700;line-height:1.45;color:#5b7a8c;font-variant-numeric:tabular-nums;text-align:right}
+.member-name-row-name{flex:1;min-width:0;font-size:13px;font-weight:700;line-height:1.35;color:#000;overflow-wrap:anywhere}
 @media (max-width:400px){
   .member-view-toggle{margin-left:auto}
   .member-view-btn{padding:7px 10px;font-size:12.5px}

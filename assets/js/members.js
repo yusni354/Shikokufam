@@ -39,17 +39,18 @@ function vMembers(){
       h('b',{class:'member-tile-name'},(member.nama||'Nama belum diisi').toUpperCase()),
       h('span',{class:'member-region-tag'},labelKelompokWilayah(area).toUpperCase()));
   }
-  /* Baris untuk tampilan 'Daftar nama': HANYA teks nama + keterangan
-     wilayah kecil di kanannya — tanpa foto dan tanpa kartu. Seluruh
-     baris bisa diketuk untuk membuka kartu ID anggota, sama seperti
-     ubin pada tampilan Grid. */
-  function memberRow(member){
-    const area=memberRegion(member);
-    return h('button',{type:'button',class:'member-name-row',style:'--region-color:'+regionColor(area),title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
+  /* Baris untuk tampilan 'Daftar nama': nomor urut + teks nama saja —
+     tanpa foto, tanpa kartu, dan TANPA tulisan wilayah (wilayahnya
+     sudah jelas dari judul kelompok di atas daftar). Nomor urut mulai
+     dari 1 pada tiap kelompok wilayah. Seluruh baris bisa diketuk
+     untuk membuka kartu ID anggota, sama seperti ubin pada tampilan
+     Grid. */
+  function memberRow(member,nomor){
+    return h('button',{type:'button',class:'member-name-row',title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
         openMember(member,'members');
       }},
-      h('span',{class:'member-name-row-name'},(member.nama||'Nama belum diisi').toUpperCase()),
-      h('span',{class:'member-name-row-region'},labelKelompokWilayah(area)));
+      h('span',{class:'member-name-row-no','aria-hidden':'true'},nomor+'.'),
+      h('span',{class:'member-name-row-name'},(member.nama||'Nama belum diisi').toUpperCase()));
   }
   function draw(){
     const query=(S.memberQuery||'').trim().toLowerCase();
@@ -87,7 +88,7 @@ function vMembers(){
           h('h2',{class:'member-group-title'},label),
           h('span',{class:'member-group-count'},members.length+' anggota')),
         viewMode==='nama'
-          ?h('div',{class:'member-name-list'},...members.map(memberRow))
+          ?h('div',{class:'member-name-list'},...members.map((member,i)=>memberRow(member,i+1)))
           :h('div',{class:'member-grid'},...members.map(memberTile)));
     }));
   }
