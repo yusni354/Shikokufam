@@ -751,15 +751,6 @@ body.qr-full-lock{overflow:hidden}
 .absensi-chip.st-cuti{background:#2f8fc1;color:#fff}
 .absensi-savebar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
 .absensi-name-line{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.absensi-manual-tag{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7a5b12;background:#f7e8bd;border-radius:999px;padding:2px 6px}
-.absensi-del{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--mut);font-size:11px;font-weight:700;cursor:pointer}
-.absensi-del.arm{background:#d9534f;border-color:#d9534f;color:#fff}
-.absensi-add{margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)}
-.absensi-add-title{margin:0 0 6px;font-size:13px;font-weight:700}
-.absensi-add-row{display:flex;gap:8px;align-items:stretch}
-.absensi-add-row input{flex:1;min-width:0;margin:0}
-.absensi-add-row .btn{flex:none;display:inline-flex;align-items:center;gap:6px}
-.absensi-add-note{margin:6px 0 0;font-size:12px;color:var(--mut)}
 @media(max-width:560px){.activity-region-pick-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.activity-region-pick{padding:9px 10px;border-radius:14px}.activity-region-pick-main b{font-size:12px}.activity-region-pick-main small{font-size:10px}.activity-region-pick-arrow{font-size:17px}.absensi-row{gap:8px;padding:8px 8px 8px 10px}.absensi-opt{padding:7px 6px;font-size:10px}.absensi-info b{font-size:13px}}
 @media(max-width:560px){.activity-create-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.activity-create-grid3{gap:8px}.activity-create-grid .activity-field,.activity-create-grid3 .activity-field{font-size:12px}.activity-create input,.activity-create textarea{padding:9px 10px;font-size:14px}.activity-create select{padding:9px 34px 9px 10px;font-size:14px}.activity-repeat-field,.activity-repeat-sub .activity-field{font-size:12px}.activity-heading{align-items:flex-start}.activity-region-list{grid-template-columns:1fr}.activity-participant{align-items:flex-start;flex-direction:column}.activity-participant-actions{width:100%;flex-wrap:wrap}.activity-add-row,.activity-scanner-row{align-items:stretch}.activity-add-row{flex-direction:column}.activity-region-section .activity-add-row{flex-direction:row}.activity-region-section .activity-add-row .btn{white-space:nowrap}.activity-scanner-row .btn{white-space:nowrap}}
 @media(max-width:340px){.activity-create-grid{grid-template-columns:1fr}.activity-create-grid3{grid-template-columns:1fr}}

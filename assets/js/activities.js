@@ -59,74 +59,11 @@ function absensiRegionMembers(region){
     .filter(member=>String(member.status||'aktif').toLowerCase()!=='nonaktif'&&memberRegion(member)===region)
     .sort((a,b)=>(a.nama||'').localeCompare(b.nama||'','id'));
 }
-/* ===== Nama manual pada absensi (tamu / belum terdaftar) =====
-   Pengelola absensi bisa menambahkan nama yang TIDAK ada di daftar
-   anggota lewat opsi 'Tambah Nama' di halaman fokus absensi. Nama itu
-   tersimpan di field 'absensi_manual' pada dokumen kegiatan yang sama
-   — daftar {id, nama, wilayah} — BUKAN sebagai anggota baru. Status
-   kehadirannya memakai peta 'absensi_status' yang sama dengan anggota
-   (kunci = id manual), jadi Hadir/Izin/Cuti/Alpha, rekap, dan grafik
-   memperlakukannya persis seperti nama lain. Di daftar absensi nama
-   manual ditandai label 'Manual' (pola yang sama seperti Jadwal
-   Piket). Menambah & menghapus nama manual tersimpan LANGSUNG ke
-   dokumen kegiatan (tidak menunggu 'Simpan absensi'); statusnya tetap
-   lewat draf + 'Simpan absensi' seperti anggota. */
-function absensiManualEntries(event){
-  if(!event||!Array.isArray(event.absensi_manual))return [];
-  const seen=new Set(),out=[];
-  event.absensi_manual.forEach(item=>{
-    if(!item||typeof item!=='object')return;
-    const id=String(item.id||''),nama=String(item.nama||'').trim();
-    if(!id||!nama||seen.has(id))return;
-    seen.add(id);
-    out.push({id,nama,wilayah:String(item.wilayah||'')});
-  });
-  return out;
-}
-function absensiManualRegion(event,region){
-  return absensiManualEntries(event).filter(item=>item.wilayah===region);
-}
-async function addAbsensiManual(eventId,region,nama){
-  if(!S.admin)throw new Error('Hanya admin yang dapat menambahkan nama ke absensi.');
-  if(!S.db)throw new Error('Penyimpanan belum tersedia.');
-  const event=S.events.find(item=>String(item.id)===String(eventId));
-  if(!event)throw new Error('Kegiatan tidak ditemukan.');
-  const bersih=String(nama||'').trim();
-  if(!bersih)throw new Error('Nama belum diisi.');
-  const entry={id:'manual-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),nama:bersih,wilayah:region};
-  const list=[...absensiManualEntries(event),entry];
-  await S.db.collection('events').doc(eventId).update({absensi_manual:list});
-  /* Cermin lokal supaya nama baru langsung tampil tanpa menunggu
-     snapshot berikutnya (snapshot tetap menyusul dan menimpa dengan
-     data yang sama). */
-  event.absensi_manual=list;
-  return entry;
-}
-async function removeAbsensiManual(eventId,manualId){
-  if(!S.admin)throw new Error('Hanya admin yang dapat menghapus nama manual.');
-  if(!S.db)throw new Error('Penyimpanan belum tersedia.');
-  const event=S.events.find(item=>String(item.id)===String(eventId));
-  if(!event)throw new Error('Kegiatan tidak ditemukan.');
-  const id=String(manualId);
-  const list=absensiManualEntries(event).filter(item=>item.id!==id);
-  /* Status nama itu ikut dibuang; peserta/hadir dibangun ulang dari
-     peta status persis seperti jalur simpan absensi biasa. */
-  const map=activityStatusMap(event);
-  delete map[id];
-  const peserta=Object.keys(map);
-  const hadir=peserta.filter(key=>map[key]==='hadir');
-  await S.db.collection('events').doc(eventId).update({absensi_manual:list,peserta_anggota:peserta,hadir_anggota:hadir,absensi_status:map});
-  event.absensi_manual=list;event.peserta_anggota=peserta;event.hadir_anggota=hadir;event.absensi_status=map;
-}
 function buildAbsensiDraft(event,region){
   const draft={};
   absensiRegionMembers(region).forEach(member=>{
     const status=activityStatusOf(event,member.id);
     if(status)draft[String(member.id)]=status;
-  });
-  absensiManualRegion(event,region).forEach(entry=>{
-    const status=activityStatusOf(event,entry.id);
-    if(status)draft[entry.id]=status;
   });
   return draft;
 }
@@ -144,11 +81,6 @@ async function saveRegionAttendance(eventId,region,draft){
        (tidak dipilih status apa pun) tersimpan sebagai 'alpha' —
        Alpha memang berarti tidak ada pilihan yang dicentang. */
     map[id]=draft&&ABSENSI_PILIHAN.some(([key])=>key===draft[id])?draft[id]:'alpha';
-  });
-  /* Nama manual wilayah ini ikut disimpan dengan aturan yang sama:
-     yang dipilih statusnya tersimpan apa adanya, yang kosong 'alpha'. */
-  absensiManualRegion(event,region).forEach(entry=>{
-    map[entry.id]=draft&&ABSENSI_PILIHAN.some(([key])=>key===draft[entry.id])?draft[entry.id]:'alpha';
   });
   const peserta=Object.keys(map);
   const hadir=peserta.filter(id=>map[id]==='hadir');
@@ -555,13 +487,7 @@ function vAbsensiFokus(event,region){
   if(!S.absensiDraft)S.absensiDraft=buildAbsensiDraft(event,region);
   const draft=S.absensiDraft;
   const members=absensiRegionMembers(region);
-  /* Baris daftar absensi = anggota wilayah + nama manual (tamu /
-     belum terdaftar) pada kegiatan ini. Keduanya diperlakukan sama
-     oleh ringkasan, seret-untuk-mengisi, dan penyimpanan status;
-     nama manual dibedakan hanya oleh label 'Manual' dan tombol
-     hapusnya. */
-  const rows=[...members.map(member=>({id:String(member.id),nama:member.nama||'Tanpa nama',manual:false})),
-    ...absensiManualRegion(event,region).map(entry=>({id:entry.id,nama:entry.nama,manual:true}))];
+  const rows=members.map(member=>({id:String(member.id),nama:member.nama||'Tanpa nama'}));
   const color=wilayahEfektif().find(([name])=>name===region)?.[1]||'#718096';
   const date=event.tanggal?new Date(event.tanggal+'T00:00:00'):null;
   const dateLabel=date&&!Number.isNaN(date.getTime())?date.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'Tanggal belum ditentukan';
@@ -641,7 +567,7 @@ function vAbsensiFokus(event,region){
   const rowView=row=>{
     const id=row.id;
     const info=h('div',{class:'absensi-info'},
-      h('span',{class:'absensi-name-line'},h('b',{},row.nama),row.manual&&h('span',{class:'absensi-manual-tag'},'Manual')));
+      h('span',{class:'absensi-name-line'},h('b',{},row.nama)));
     if(!S.admin){
       const st=draft[id]||'';
       const label=st?ABSENSI_STATUS.find(([key])=>key===st)[1]:'Belum dicatat';
@@ -659,58 +585,8 @@ function vAbsensiFokus(event,region){
           updateSummary();
         }},label)));
     rowSegs.set(id,seg);
-    /* Nama manual bisa dihapus pengelola: ketukan pertama pada tombol
-       sampah mempersenjatainya ('Hapus?'), ketukan kedua benar-benar
-       menghapus nama itu dari absensi kegiatan ini — tersimpan
-       langsung, statusnya ikut terbuang. */
-    let delBtn=null;
-    if(row.manual){
-      delBtn=h('button',{type:'button',class:'absensi-del','aria-label':'Hapus nama manual '+row.nama,title:'Hapus nama manual'},icon('trash',15));
-      let armed=false,armTimer=null;
-      delBtn.onclick=async()=>{
-        if(!armed){
-          armed=true;delBtn.classList.add('arm');delBtn.textContent='Hapus?';
-          armTimer=setTimeout(()=>{armed=false;delBtn.classList.remove('arm');delBtn.textContent='';delBtn.append(icon('trash',15))},3000);
-          return;
-        }
-        clearTimeout(armTimer);
-        delBtn.disabled=true;
-        try{
-          await removeAbsensiManual(event.id,id);
-          delete draft[id];
-          render();
-        }catch(error){console.error(error);feedback.textContent='Gagal menghapus nama: '+(error.message||'periksa koneksi')}
-      };
-    }
-    return h('div',{class:'absensi-row','data-mid':id},info,seg,delBtn);
+    return h('div',{class:'absensi-row','data-mid':id},info,seg);
   };
-  /* ===== Opsi 'Tambah Nama' (khusus pengelola absensi) =====
-     Ketik nama tamu / yang belum terdaftar -> nama tersimpan langsung
-     ke dokumen kegiatan ini sebagai nama manual, lalu tampil sebagai
-     baris baru di daftar dan bisa ditandai Hadir/Izin/Cuti lewat draf
-     seperti nama lainnya. Nama yang sama persis dengan baris yang
-     sudah ada di wilayah ini ditolak supaya tidak dobel. */
-  let addBox=null;
-  if(S.admin){
-    const addInput=h('input',{type:'text',maxlength:'80',placeholder:'Nama tamu / belum terdaftar',autocomplete:'off','aria-label':'Nama tambahan untuk absensi'});
-    const addBtn=h('button',{type:'button',class:'btn s'},icon('plus',15),h('span',{},'Tambah Nama'));
-    const submitAdd=async()=>{
-      const nama=addInput.value.trim();
-      if(!nama){feedback.textContent='Isi dulu nama yang mau ditambahkan.';addInput.focus();return}
-      if(rows.some(r=>r.nama.toLowerCase()===nama.toLowerCase())){feedback.textContent='Nama "'+nama+'" sudah ada di daftar absensi wilayah ini.';return}
-      addBtn.disabled=true;
-      try{
-        await addAbsensiManual(event.id,region,nama);
-        render();
-      }catch(error){console.error(error);feedback.textContent='Gagal menambahkan nama: '+(error.message||'periksa koneksi');addBtn.disabled=false}
-    };
-    addBtn.onclick=submitAdd;
-    addInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitAdd()}});
-    addBox=h('div',{class:'absensi-add'},
-      h('p',{class:'absensi-add-title'},'Tambah nama di luar daftar anggota'),
-      h('div',{class:'absensi-add-row'},addInput,addBtn),
-      h('p',{class:'absensi-add-note'},'Untuk tamu atau yang belum terdaftar sebagai anggota. Nama tambahan tersimpan pada absensi kegiatan ini saja dan ditandai "Manual".'));
-  }
   updateSummary();
   return h('section',{class:'card absensi-card'},
     h('button',{class:'btn s absensi-back',onclick:()=>leaveAbsensi()},icon('back',16),h('span',{},'Kembali')),
@@ -721,8 +597,6 @@ function vAbsensiFokus(event,region){
     h('div',{class:'absensi-region-title'},h('span',{class:'absensi-dot',style:'background:'+color}),h('h3',{},'Wilayah '+region)),
     summary,
     rows.length?h('div',{class:'absensi-list'},...rows.map(rowView)):h('p',{class:'activity-empty'},'Belum ada anggota di wilayah ini.'),
-    addBox,
-    S.admin&&h('p',{class:'activity-help'},'Ketuk salah satu status di kanan nama anggota. Ketuk status yang sama sekali lagi untuk membatalkan pilihan. Tekan lalu seret satu status ke baris-baris lain untuk mengisi banyak anggota sekaligus dengan status yang sama. Anggota yang tidak dipilih statusnya terhitung Alpha.'),
     S.admin&&h('div',{class:'absensi-savebar'},
       h('button',{class:'btn',onclick:async()=>{
         try{
