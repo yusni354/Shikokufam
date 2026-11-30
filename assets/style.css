@@ -2809,11 +2809,11 @@ input,textarea,select{padding:8px 11px}
 
 /* ===== Alumni & tombol Pindah di Kartu ID =====
    Kartu alumni memakai rangka .member-card yang sama dengan daftar
-   anggota, tetapi tidak bisa diklik (halaman Alumni murni daftar):
+   anggota dan bisa diketuk untuk membuka Kartu ID lengkapnya:
    foto, nama, wilayah asal, lencana keterangan (Pulang / Pindah
    kelompok), dan tanggal menjadi alumni. */
 .alumni-list{display:grid;gap:10px}
-.alumni-card{cursor:default;align-items:flex-start}
+.alumni-card{cursor:pointer;align-items:flex-start}
 .alumni-card-info{min-width:0;flex:1}
 .alumni-name{display:block;font-size:15.5px;line-height:1.3;overflow-wrap:anywhere}
 .alumni-card-info>small{display:block;margin-top:3px;color:var(--mut);font-size:13px;overflow-wrap:anywhere}

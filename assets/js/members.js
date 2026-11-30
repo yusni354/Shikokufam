@@ -93,8 +93,13 @@ function vMembers(){
    mereka (tombol Pindah, khusus Pengurus & Admin Utama). Tiap kartu
    menampilkan foto, nama, wilayah asal (wilayah saat dipindahkan),
    dan keterangan alumni-nya: 'Pulang' atau 'Pindah kelompok',
-   lengkap dengan tanggal dipindahkannya bila tercatat. Kartu di
-   halaman ini tidak membuka detail — halaman ini murni daftar. */
+   lengkap dengan tanggal dipindahkannya bila tercatat. Seluruh
+   kartu bisa diketuk untuk membuka Kartu ID lengkap alumni itu
+   (detailCard, sama seperti kartu anggota aktif — lewat
+   openMember(member,'alumni') asal Alumni dicatat, jadi tombol
+   Kembali pada kartu mengembalikan ke halaman ini); di Kartu ID
+   itu bagian 'Status Alumni' ikut tampil dengan keterangan,
+   wilayah asal, dan tanggal menjadi alumninya. */
 function vAlumni(){
   const search=h('input',{type:'search',placeholder:'Cari nama alumni atau wilayah asal'});
   search.value=S.alumniQuery||'';
@@ -108,7 +113,9 @@ function vAlumni(){
     const asal=alumniWilayahAsal(member),ket=alumniKeterangan(member);
     const tanggal=String(member.alumniTanggal||'').trim();
     const tanggalLabel=tanggal?(()=>{const d=new Date(tanggal+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})})():'';
-    return h('article',{class:'member-card alumni-card',style:'--region-color:'+regionColor(asal==='Tanpa Wilayah'?'Belum dipilih':asal)},
+    return h('article',{class:'member-card alumni-card',style:'--region-color:'+regionColor(asal==='Tanpa Wilayah'?'Belum dipilih':asal),title:'Lihat kartu ID '+(member.nama||'alumni'),onclick:()=>{
+        openMember(member,'alumni');
+      }},
       member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'alumni')}):h('div',{class:'member-avatar member-avatar-placeholder'},(member.nama||'?').trim().slice(0,1).toUpperCase()),
       h('div',{class:'alumni-card-info'},
         h('b',{class:'alumni-name'},(member.nama||'Nama belum diisi').toUpperCase()),
@@ -139,6 +146,7 @@ function vAlumni(){
   return [
     h('div',{class:'member-page-heading'},h('div',{},h('p',{class:'member-eyebrow'},'KOMUNITAS SHIKOKU FAMILY'),h('h1',{},'Alumni'))),
     guard(),
+    S.detail&&detailCard(),
     h('div',{class:'member-toolbar'},search,h('div',{class:'member-filters'},ketSel)),
     count,list
   ];
