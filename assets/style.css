@@ -2893,16 +2893,26 @@ input,textarea,select{padding:8px 11px}
    dengan gradasi gelap lembut dari transparan ke gelap, teks nama
    putih agar tetap terbaca di atas foto apa pun. Lencana nama
    wilayah TIDAK lagi tampil di kartu (wilayah jelas dari judul
-   kelompok di atas grid). Kartu tetap berbingkai: border 2px warna
-   garis tema mengelilingi seluruh kartu di atas bayangan lembut,
-   supaya tiap ubin terbingkai rapi di atas latar. Lapisan ini
-   paling akhir agar menimpa aturan ubin sebelumnya. */
-.member-grid .member-card{position:relative;display:block;padding:0;aspect-ratio:3/4;overflow:hidden;border:2px solid var(--line);box-shadow:0 4px 14px rgba(47,134,184,.08)}
+   kelompok di atas grid).
+   Bingkai kartu: border sedikit tebal (3px) mengelilingi kartu,
+   sisi ATAS lebih tebal (5px) dan berwarna warna wilayah anggota
+   (--region-color yang sama dengan titik judul kelompoknya), di
+   atas bayangan clay lembut berlapis supaya ubin terasa kokoh dan
+   rapi di atas latar.
+   Kartu TANPA foto: bidangnya memakai rona lembut warna wilayah
+   (color-mix di atas putih) bergradasi halus, dan huruf inisial
+   tampil TIDAK besar — huruf sedang di dalam lingkaran putih
+   lembut bercincin warna wilayah, diposisikan agak ke atas supaya
+   tidak tertutup lapisan nama di bawah. Lapisan ini paling akhir
+   agar menimpa aturan ubin sebelumnya. */
+.member-grid .member-card{position:relative;display:block;padding:0;aspect-ratio:3/4;overflow:hidden;border:3px solid var(--line);border-top:5px solid var(--region-color,#718096);border-radius:18px;box-shadow:0 6px 16px rgba(47,90,120,.14),0 2px 5px rgba(47,90,120,.08),inset 0 1px 0 rgba(255,255,255,.55)}
+.member-grid .member-card:hover{border-color:#b7d2df;border-top-color:var(--region-color,#718096);box-shadow:0 9px 20px rgba(47,90,120,.18),0 2px 5px rgba(47,90,120,.08),inset 0 1px 0 rgba(255,255,255,.55)}
 .member-grid .member-card .member-avatar{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
-.member-grid .member-card .member-avatar-placeholder{font-size:52px}
-.member-tile-overlay{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:30px 7px 9px;background:linear-gradient(to top,rgba(9,26,36,.84) 0%,rgba(9,26,36,.52) 52%,rgba(9,26,36,0) 100%);text-align:center;pointer-events:none}
-.member-grid .member-tile-name{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.member-grid .member-card .member-avatar-placeholder{background:linear-gradient(165deg,color-mix(in srgb,var(--region-color,#718096) 15%,#ffffff) 0%,color-mix(in srgb,var(--region-color,#718096) 6%,#f2f8fa) 55%,#eef5f7 100%);padding-bottom:24%}
+.member-tile-initial{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.82);border:2px solid color-mix(in srgb,var(--region-color,#718096) 45%,#ffffff);box-shadow:0 4px 12px rgba(35,70,95,.16),inset 0 1px 0 rgba(255,255,255,.9);color:color-mix(in srgb,var(--region-color,#718096) 68%,#14313f);font-size:23px;font-weight:700;line-height:1}
+.member-tile-overlay{position:absolute;left:0;right:0;bottom:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:32px 8px 10px;background:linear-gradient(to top,rgba(8,24,34,.86) 0%,rgba(8,24,34,.55) 50%,rgba(8,24,34,0) 100%);text-align:center;pointer-events:none}
+.member-grid .member-tile-name{color:#fff;letter-spacing:.015em;text-shadow:0 1px 3px rgba(0,0,0,.55)}
 @media (max-width:340px){
-  .member-grid .member-card .member-avatar-placeholder{font-size:44px}
-  .member-tile-overlay{padding:24px 5px 7px}
+  .member-tile-initial{width:46px;height:46px;font-size:20px}
+  .member-tile-overlay{padding:26px 5px 8px}
 }

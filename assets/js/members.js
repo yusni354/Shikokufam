@@ -40,7 +40,7 @@ function vMembers(){
     return h('article',{class:'member-card',style:'--region-color:'+regionColor(area),title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
         openMember(member,'members');
       }},
-      member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'anggota')}):h('div',{class:'member-avatar member-avatar-placeholder'},(member.nama||'?').trim().slice(0,1).toUpperCase()),
+      member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'anggota')}):h('div',{class:'member-avatar member-avatar-placeholder'},h('span',{class:'member-tile-initial','aria-hidden':'true'},(member.nama||'?').trim().slice(0,1).toUpperCase())),
       h('div',{class:'member-tile-overlay'},
         h('b',{class:'member-tile-name'},(member.nama||'Nama belum diisi').toUpperCase())));
   }
