@@ -33,11 +33,13 @@ function vMembers(){
      Foto MEMENUHI seluruh kartu (full-bleed); nama melayang di bagian
      bawah foto di dalam .member-tile-overlay yang bergradasi gelap
      supaya teks tetap terbaca. Anggota tanpa foto: bidang huruf
-     awalnya juga memenuhi kartu dengan cara yang sama.
+     awalnya juga memenuhi kartu, tetapi POLOS RATA tanpa gradasi
+     (kelas member-card-tanpa-foto) dan namanya ditulis gelap di
+     atas bidang polos itu.
      Seluruh badan kartu bisa diklik untuk membuka kartu ID anggota. */
   function memberTile(member){
     const area=memberRegion(member);
-    return h('article',{class:'member-card',style:'--region-color:'+regionColor(area),title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
+    return h('article',{class:member.foto?'member-card':'member-card member-card-tanpa-foto',style:'--region-color:'+regionColor(area),title:'Lihat kartu ID '+(member.nama||'anggota'),onclick:()=>{
         openMember(member,'members');
       }},
       member.foto?h('img',{class:'member-avatar',...memberMediaAttributes(member.foto,'src'),alt:'Foto '+(member.nama||'anggota')}):h('div',{class:'member-avatar member-avatar-placeholder'},h('span',{class:'member-tile-initial','aria-hidden':'true'},(member.nama||'?').trim().slice(0,1).toUpperCase())),
