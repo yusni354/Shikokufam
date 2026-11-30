@@ -99,7 +99,10 @@ function vMembers(){
    openMember(member,'alumni') asal Alumni dicatat, jadi tombol
    Kembali pada kartu mengembalikan ke halaman ini); di Kartu ID
    itu bagian 'Status Alumni' ikut tampil dengan keterangan,
-   wilayah asal, dan tanggal menjadi alumninya. */
+   wilayah asal, dan tanggal menjadi alumninya. Kartu ID alumni
+   juga punya tombol Pindah (khusus Pengurus & Admin Utama):
+   panelnya mengembalikan alumni itu menjadi anggota aktif
+   dengan memilih wilayah tujuan — status alumninya terhapus. */
 function vAlumni(){
   const search=h('input',{type:'search',placeholder:'Cari nama alumni atau wilayah asal'});
   search.value=S.alumniQuery||'';
@@ -192,7 +195,8 @@ function hydrateMemberQrCodes(){
   });
 }
 /* ===== Panel PINDAH anggota (dibuka tombol Pindah di Kartu ID) =====
-   Hanya untuk Pengurus & Admin Utama (S.admin). Dua pilihan:
+   Hanya untuk Pengurus & Admin Utama (S.admin).
+   Untuk anggota AKTIF ada dua pilihan:
    1) 'Pindah Wilayah' — pilih wilayah tujuan dari daftar wilayah
       yang berlaku sekarang (wilayahEfektif, sama seperti dropdown
       formulir anggota); hanya field wilayah anggota yang berubah,
@@ -201,21 +205,54 @@ function hydrateMemberQrCodes(){
       'Pulang' atau 'Pindah kelompok'; anggota ditandai alumni
       (lihat isAlumni di member-utils.js), hilang dari daftar
       anggota aktif, dan tampil di halaman Alumni.
+   Untuk ALUMNI panelnya berbeda: 'Kembalikan ke Anggota Aktif' —
+   pengelola memilih wilayah tujuan (semua wilayah berlaku,
+   termasuk wilayah asalnya), status alumninya dihapus
+   (alumni/keterangan/wilayah asal/tanggal dikosongkan), dan ia
+   kembali tampil di daftar anggota aktif wilayah tersebut.
    Panel memakai pola aplikasi: lapisan confirm-overlay, mengetuk
    bidang di luar kotak menutupnya, tanpa tombol X.
    Keadaan panel: S.memberMove = {id, tahap:'pilih'|'wilayah'|
-   'alumni', keterangan}. */
+   'alumni'|'aktifkan', keterangan}. */
 function pindahAnggotaDialog(){
   const mv=S.memberMove;
   if(!mv)return null;
   if(!S.admin){S.memberMove=null;return null}
   const member=(S.members||[]).find(m=>String(m.id)===String(mv.id));
-  if(!member||isAlumni(member)){S.memberMove=null;return null}
+  if(!member){S.memberMove=null;return null}
   const tutup=()=>{S.memberMove=null;render()};
   const wilayahSekarang=memberRegion(member);
   const nama=member.nama||'Anggota';
   let isi=null;
-  if(mv.tahap==='wilayah'){
+  if(isAlumni(member)){
+    const ketAlumni=alumniKeterangan(member);
+    const asalAlumni=alumniWilayahAsal(member);
+    const tujuanSemua=wilayahEfektif().map(([name])=>name);
+    let pilihanAktif='';
+    const selAktif=h('select',{'aria-label':'Wilayah tujuan'},
+      h('option',{value:''},'Pilih wilayah tujuan'),
+      ...tujuanSemua.map(name=>h('option',{value:name},name)));
+    selAktif.onchange=()=>{pilihanAktif=selAktif.value};
+    isi=[
+      h('b',{class:'confirm-title'},'Kembalikan ke Anggota Aktif'),
+      h('p',{class:'confirm-text'},nama+' saat ini tercatat sebagai alumni'+(ketAlumni?' ('+ketAlumni+')':'')+(asalAlumni&&asalAlumni!=='Tanpa Wilayah'?' dari wilayah '+asalAlumni:'')+'. Pilih wilayah tujuan — status alumninya akan dihapus dan ia kembali tampil sebagai anggota aktif di wilayah tersebut.'),
+      h('label',{class:'lb'},'Wilayah tujuan',selAktif),
+      h('div',{class:'fl confirm-actions'},
+        h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'),
+        h('button',{type:'button',class:'btn',onclick:async()=>{
+          const target=pilihanAktif||selAktif.value;
+          if(!target){alert('Pilih wilayah tujuan terlebih dahulu.');return}
+          try{
+            const patch={wilayah:target.toUpperCase(),alumni:false,alumniKeterangan:'',alumniWilayahAsal:'',alumniTanggal:'',alumniAt:0,status_keanggotaan:''};
+            await S.db.collection('members').doc(member.id).update(patch);
+            Object.assign(member,patch);
+            if(S.detail&&String(S.detail.id)===String(member.id))S.detail={...S.detail,...patch};
+            S.memberMove=null;
+            go('members');
+          }catch(e){console.error(e);alert('Gagal mengembalikan alumni ke anggota aktif: '+(e.message||'periksa koneksi'))}
+        }},'Kembalikan ke Anggota Aktif'))
+    ];
+  }else if(mv.tahap==='wilayah'){
     const tujuan=wilayahEfektif().map(([name])=>name).filter(name=>name.toLowerCase()!==wilayahSekarang.toLowerCase());
     let pilihan='';
     const sel=h('select',{'aria-label':'Wilayah tujuan'},
@@ -333,9 +370,11 @@ function detailCard(){
   const qrValue=memberQrValue(member);
   return h('section',{class:'member-profile-page',style:'--region-color:'+regionColor(area)},
     h('div',{class:'member-profile-toolbar'},h('button',{class:'btn s',onclick:()=>kembaliDariDetailAnggota()},'← Kembali'),
-      /* Tombol Pindah: hanya Pengurus & Admin Utama, dan hanya untuk
-         anggota yang masih aktif (bukan alumni). */
-      S.admin&&!isAlumni(member)&&h('button',{class:'btn s',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',15),h('span',{},'Pindah')),
+      /* Tombol Pindah: hanya Pengurus & Admin Utama. Untuk anggota
+         aktif membuka pilihan Pindah Wilayah / Pindah ke Alumni;
+         untuk alumni membuka panel Kembalikan ke Anggota Aktif
+         (pilih wilayah tujuan, status alumni terhapus). */
+      S.admin&&h('button',{class:'btn s',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',15),h('span',{},'Pindah')),
       /* Tombol Hapus: hanya Pengurus & Admin Utama; tampil juga untuk
          alumni (kartu yang dibuka dari halaman Alumni / Peta). */
       S.admin&&h('button',{class:'btn s btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',15),h('span',{},'Hapus')),
@@ -348,7 +387,7 @@ function detailCard(){
       h('div',{class:'member-id-barcode'},h('b',{class:'member-barcode-label'},'QR CODE ABSENSI'),qrValue?h('img',{class:'member-qr-code','data-member-qr':qrValue,alt:'QR code untuk ID anggota'}):h('p',{class:'member-barcode-help'},'ID anggota belum tersedia.'),h('small',{class:'member-barcode-help','data-member-qr-status':'true'},qrValue?'Membuat QR code...':'QR code akan tersedia setelah ID anggota tersimpan.'))),
     ...sections.filter(([,rows])=>rows.some(([,value])=>value)).map(([title,rows])=>h('section',{class:'member-detail-section'},h('h3',{},title.toUpperCase()),h('div',{class:'member-detail-grid'},...rows.filter(([,value])=>value).map(([label,value])=>h('div',{class:'member-detail-item'},h('small',{},label.toUpperCase()),h('span',{},label==='Posisi pin di peta'?value:memberValue(label==='Nomor HP / WhatsApp'?'wa':label==='Nomor HP pengurus daerah'?'hp_pengurus':label==='Nomor HP orang tua'?'hp_ortu':label.toLowerCase(),value))))))),
     (member.surat||[]).length>0&&h('section',{class:'member-detail-section'},h('h3',{},'Foto Surat Sambung'),...(member.surat||[]).map((id,index)=>h('a',{class:'member-file-link',...memberMediaAttributes(id,'href'),target:'_blank',rel:'noopener'},icon('attachment',16),h('span',{},'Buka lampiran '+(index+1))))),
-    S.admin&&h('div',{class:'member-detail-actions'},!isAlumni(member)&&h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:'pilih',keterangan:''};render()}},icon('move',16),h('span',{},'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
+    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',16),h('span',{},isAlumni(member)?'Kembalikan ke anggota aktif':'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn btn-eh',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
     /* Penampil foto besar kartu ID: klik foto di kartu membuka lapisan ini;
        mengetuk bidang di luar foto menutupnya (tanpa tombol X, mengikuti
        pola penampil foto nota di Laporan Keuangan). */
