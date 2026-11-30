@@ -7,20 +7,32 @@
    SERET menyamping — lebar kolom di kirinya berubah langsung — dan
    LEPAS untuk menyimpan.
 
-   Penyimpanan: satu dokumen {id:'lebar_kolom', peta:{idTabel:[px,…]}}
-   di koleksi 'pengaturan' (pola yang sama seperti pesan sambutan,
-   sumber peta, dan urutan menu), jadi lebar yang diatur admin utama
-   berlaku untuk SEMUA pengguna. Pengguna lain tidak melihat pegangan
-   apa pun dan tidak bisa mengubah lebar — tabel mereka hanya memakai
-   lebar tersimpan lewat colgroup. Bila dokumen belum ada, semua tabel
+   Penyimpanan: satu dokumen {id:'lebar_kolom'} di koleksi
+   'pengaturan' (pola yang sama seperti pesan sambutan, sumber peta,
+   dan urutan menu), jadi lebar yang diatur admin utama berlaku untuk
+   SEMUA pengguna. Pengguna lain tidak melihat pegangan apa pun dan
+   tidak bisa mengubah lebar — tabel mereka hanya memakai lebar
+   tersimpan lewat colgroup. Bila dokumen belum ada, semua tabel
    tampil dengan lebar bawaan CSS persis seperti sebelumnya.
+
+   Ukuran DESKTOP dan HP disimpan SENDIRI-SENDIRI: dokumen menyimpan
+   {peta:{idTabel:[px,…]}, petaHp:{idTabel:[px,…]}} — 'peta' adalah
+   setelan desktop, 'petaHp' setelan HP. Perangkat dibedakan dengan
+   batas lebar layar yang sama seperti CSS aplikasi (desktop ≥1024px,
+   HP di bawahnya): lebar yang diatur saat memakai HP hanya tersimpan
+   & berlaku di HP, begitu pula sebaliknya. Dokumen LAMA yang hanya
+   punya 'peta' dibaca sebagai setelan desktop, dan HP mulai dari
+   lebar bawaan sampai admin utama mengaturnya dari HP.
 
    Penerapan: colgroup nyata + table-layout:fixed (kelas 'lk-ada-lebar')
    begitu lebar tersimpan ada, jadi lebar tersimpan menang atas lebar
    bawaan CSS. Lebar minimum 48px supaya kolom tidak bisa dihancurkan
-   sampai hilang. Di HP, tabel Inventari yang digeser menyamping
-   memakai lebar tersimpan yang sama; posisi lengket kolom No/Foto/
-   Nama mengikuti lebar baru lewat variabel CSS --lk-l2/--lk-l3.
+   sampai hilang — KHUSUS kolom No tabel Inventari minimumnya 28px,
+   karena lebar bawaannya (38px di HP) memang di bawah 48px; tanpa
+   pengecualian ini kolom No tidak pernah bisa diatur. Di HP, tabel
+   Inventari yang digeser menyamping memakai lebar setelan HP;
+   posisi lengket kolom No/Foto/Nama mengikuti lebar baru lewat
+   variabel CSS --lk-l2/--lk-l3.
 
    Gestur dibedakan dari ketukan biasa dan dari gulir/seret tabel:
    pegangan adalah jalur sempit (14px) di tepi kanan tiap kepala kolom
@@ -31,11 +43,24 @@
    ditelan satu kali supaya kepala kolom rekap tidak ikut membuka
    panel pengaturannya. */
 const LK_MIN=48,LK_MAX=900,LK_TEkan_LAMA=450;
-function lkBersihDaftar(v){
+/* Batas desktop/HP sama seperti CSS aplikasi: desktop ≥1024px. */
+function lkModePerangkat(){
+  try{
+    if(window.matchMedia)return window.matchMedia('(min-width:1024px)').matches?'desktop':'hp';
+  }catch(_){}
+  return (window.innerWidth||0)>=1024?'desktop':'hp';
+}
+/* Lebar minimum per kolom: kolom No (kolom pertama) tabel Inventari
+   boleh lebih ramping dari kolom lain (28px) karena isinya hanya
+   angka urut dan lebar bawaannya pun 38px. */
+function lkMinKolom(id,idx){
+  return id==='inventaris'&&idx===0?28:LK_MIN;
+}
+function lkBersihDaftar(v,idTabel){
   if(!Array.isArray(v)||!v.length)return null;
-  const out=v.map(x=>{
+  const out=v.map((x,i)=>{
     const n=Math.round(Number(x));
-    return Number.isFinite(n)?Math.max(LK_MIN,Math.min(LK_MAX,n)):null;
+    return Number.isFinite(n)?Math.max(lkMinKolom(idTabel,i),Math.min(LK_MAX,n)):null;
   });
   return out.some(x=>x==null)?null:out;
 }
@@ -43,14 +68,36 @@ function lkBersihPeta(raw){
   const out={};
   if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
     Object.keys(raw).forEach(k=>{
-      const bersih=lkBersihDaftar(raw[k]);
+      const bersih=lkBersihDaftar(raw[k],k);
       if(bersih)out[k]=bersih;
     });
   }
   return out;
 }
+/* Bentuk simpanan di dokumen 'lebar_kolom': {peta, petaHp, at} —
+   'peta' setelan desktop (dokumen lama yang belum mengenal 'petaHp'
+   otomatis menjadi setelan desktop; HP-nya kosong = lebar bawaan),
+   'petaHp' setelan HP. Diubah ke bentuk seragam {desktop, hp}. */
+function lkBersihSimpanan(data){
+  if(!data||typeof data!=='object')return{desktop:{},hp:{}};
+  return{
+    desktop:lkBersihPeta(data.petaDesktop||data.peta),
+    hp:lkBersihPeta(data.petaHp)
+  };
+}
+/* Bentuk S.lebarKolom di memori: {desktop:{…}, hp:{…}}. Data lama
+   yang masih berbentuk peta datar {idTabel:[…]} (mis. sebelum
+   langganan pertama tiba) dibaca sebagai setelan desktop. */
+function lkSimpananState(){
+  const raw=S.lebarKolom;
+  if(raw&&(raw.desktop||raw.hp)){
+    return{desktop:lkBersihPeta(raw.desktop),hp:lkBersihPeta(raw.hp)};
+  }
+  return{desktop:lkBersihPeta(raw),hp:{}};
+}
 function lebarKolomUntuk(id){
-  const v=S.lebarKolom&&S.lebarKolom[id];
+  const peta=lkSimpananState()[lkModePerangkat()];
+  const v=peta&&peta[id];
   return Array.isArray(v)?v.slice():null;
 }
 /* Lebar efektif tabel rekap Kegiatan: jumlah kolomnya berubah mengikuti
@@ -77,8 +124,8 @@ function subscribeLebarKolom(){
     return S.db.collection('pengaturan').onSnapshot(snap=>{
       const doc=(snap.docs||[]).find(d=>d.id==='lebar_kolom');
       const data=doc&&typeof doc.data==='function'?doc.data():null;
-      const next=lkBersihPeta(data&&data.peta);
-      if(JSON.stringify(next)!==JSON.stringify(S.lebarKolom||{})){
+      const next=lkBersihSimpanan(data);
+      if(JSON.stringify(next)!==JSON.stringify(lkSimpananState())){
         S.lebarKolom=next;
         if(S.view==='inventaris'||S.view==='ringkasan')renderDariData();
       }
@@ -87,13 +134,19 @@ function subscribeLebarKolom(){
 }
 async function simpanLebarKolom(id,widths){
   if(!S.mainAdmin)return;
-  const bersih=lkBersihDaftar(widths);
+  const bersih=lkBersihDaftar(widths,id);
   if(!bersih)return;
-  const sebelum=S.lebarKolom||{};
-  S.lebarKolom={...sebelum,[id]:bersih};
+  /* Simpan HANYA ke setelan perangkat yang sedang dipakai: mengatur
+     dari HP tidak mengubah setelan desktop, dan sebaliknya. Setelan
+     perangkat sebelahnya dipertahankan apa adanya. */
+  const mode=lkModePerangkat();
+  const sebelum=lkSimpananState();
+  const next={desktop:{...sebelum.desktop},hp:{...sebelum.hp}};
+  next[mode]={...next[mode],[id]:bersih};
+  S.lebarKolom=next;
   if(!S.db)return;
   try{
-    await S.db.collection('pengaturan').doc('lebar_kolom').set({peta:S.lebarKolom,at:Date.now()});
+    await S.db.collection('pengaturan').doc('lebar_kolom').set({peta:next.desktop,petaDesktop:next.desktop,petaHp:next.hp,at:Date.now()});
   }catch(e){
     console.error(e);
     S.lebarKolom=sebelum;
@@ -143,13 +196,14 @@ function lkTerapkan(table,id,lebarEksplisit){
   table.__lkWidths=widths.slice();
   return widths;
 }
-function lkLebarSaatIni(table){
+function lkLebarSaatIni(table,id){
   const ths=table.tHead?[...table.tHead.querySelectorAll('th')]:[];
   const applied=table.__lkWidths;
   return ths.map((th,i)=>{
+    const min=lkMinKolom(id,i);
     const a=applied&&applied[i];
-    if(typeof a==='number'&&a>=LK_MIN)return a;
-    return Math.max(LK_MIN,Math.round(th.offsetWidth||LK_MIN));
+    if(typeof a==='number'&&a>=min)return a;
+    return Math.max(min,Math.round(th.offsetWidth||min));
   });
 }
 /* Klik sisa sesudah seretan lebar ditelan satu kali (penjaga bersama,
@@ -192,7 +246,7 @@ function lkMulaiTekan(ev,table,id,idx,th){
       return;
     }
     if(e.cancelable)e.preventDefault();
-    widths[idx]=Math.max(LK_MIN,Math.min(LK_MAX,Math.round(startW+(e.clientX-startX))));
+    widths[idx]=Math.max(lkMinKolom(id,idx),Math.min(LK_MAX,Math.round(startW+(e.clientX-startX))));
     lkTerapkan(table,id,widths);
   };
   const onUp=e=>{
@@ -212,7 +266,7 @@ function lkMulaiTekan(ev,table,id,idx,th){
     timer=null;
     if(selesai)return;
     aktif=true;
-    widths=lkLebarSaatIni(table);
+    widths=lkLebarSaatIni(table,id);
     startW=widths[idx];
     th.classList.add('lk-aktif');
     table.classList.add('lk-menyeret');
@@ -227,7 +281,9 @@ function lkMulaiTekan(ev,table,id,idx,th){
    utama. Pengurus & Anggota tidak mendapat pegangan apa pun, jadi
    tidak ada cara bagi mereka mengubah lebar. Pegangan ditaruh di tepi
    kanan tiap kepala kolom kecuali kolom terakhir (garis batas ANTAR
-   kolom); menyeretnya mengubah lebar kolom di kirinya. */
+   kolom) — kolom PERTAMA (kolom No pada tabel Inventari) termasuk,
+   jadi lebarnya bisa diatur seperti kolom lain; menyeret pegangan
+   mengubah lebar kolom di kirinya. */
 function lkPasang(table,id){
   if(!table||!id||!S.mainAdmin)return;
   const thead=table.tHead;
@@ -246,3 +302,15 @@ function lkPasang(table,id){
     th.append(handle);
   });
 }
+/* Layar melewati batas desktop/HP (jendela diubah ukurannya, tablet
+   diputar): gambar ulang tabel yang sedang tampil supaya lebar yang
+   berlaku berganti ke setelan perangkat yang baru — setelan desktop
+   dan HP tidak pernah tercampur. */
+try{
+  const lkMq=window.matchMedia('(min-width:1024px)');
+  const lkModeBerubah=()=>{
+    if((S.view==='inventaris'||S.view==='ringkasan')&&typeof renderDariData==='function')renderDariData();
+  };
+  if(lkMq&&typeof lkMq.addEventListener==='function')lkMq.addEventListener('change',lkModeBerubah);
+  else if(lkMq&&typeof lkMq.addListener==='function')lkMq.addListener(lkModeBerubah);
+}catch(_){}

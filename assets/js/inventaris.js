@@ -385,13 +385,12 @@ function vInventaris(){
       h('td',{},inHarga),
       h('td',{class:'inv-num'},'—'),
       h('td',{class:'inv-c-status'},h('span',{class:'inv-badge inv-badge-ok'},'Tersedia')),
-      h('td',{class:'inv-c-aksi'},h('button',{class:'btn inv-save-btn',onclick:ev=>{ev.stopPropagation();void simpan()}},'Simpan')));
+      h('td',{class:'inv-c-aksi'},h('button',{class:'btn inv-save-btn',type:'button',title:'Simpan barang','aria-label':'Simpan barang',onclick:ev=>{ev.stopPropagation();void simpan()}},icon('plus',16))));
     const barisTanggal=h('tr',{class:'inv-add-row inv-add-row2'},
       h('td',{colspan:String(colCount)},
         h('div',{class:'inv-add-date'},
           h('span',{},'Tanggal beli:'),
-          inTgl,
-          h('span',{class:'inv-add-hint'},'Foto & keterangan bisa dilengkapi lewat tombol gerigi (Ubah) sesudah barang tersimpan.'))));
+          inTgl)));
     return [barisUtama,barisTanggal];
   };
   const gambarDaftar=()=>{
@@ -419,8 +418,10 @@ function vInventaris(){
       h('tbody',{},...barisIsi),
       h('tfoot',{},...barisKaki));
     /* Lebar kolom yang diatur admin utama (lebar-kolom.js) berlaku
-       untuk semua pengguna — termasuk tata letak geser HP, yang
-       memakai lebar tersimpan yang sama sebagai dasar kolomnya;
+       untuk semua pengguna, dengan setelan SENDIRI-SENDIRI untuk
+       desktop dan HP: lebarKolomUntuk() mengembalikan setelan
+       perangkat yang sedang dipakai, jadi tata letak geser HP
+       memakai setelan HP dan desktop memakai setelan desktop;
        pegangan aturnya hanya terpasang untuk admin utama. Kolom Aksi
        (khusus pengelola) berada paling kanan, jadi daftar lebar yang
        sama tetap sejajar untuk tabel tanpa kolom Aksi. */

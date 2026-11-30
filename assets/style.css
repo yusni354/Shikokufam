@@ -2240,11 +2240,12 @@ span.piket-chip-ava{display:grid;place-items:center;font-size:12px;font-weight:7
 .inv-in:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 2px rgba(47,143,193,.18)}
 select.inv-in{-webkit-appearance:none;appearance:none;padding-right:14px;background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%227%22 viewBox=%220 0 14 9%22%3E%3Cpath d=%22M1 1l6 6 6-6%22 fill=%22none%22 stroke=%22%232b7a8c%22 stroke-width=%222.5%22 stroke-linecap=%22round%22/%3E%3C/svg%3E');background-repeat:no-repeat;background-position:right 4px center}
 .inv-in-stack{display:flex;flex-direction:column;gap:3px}
-.inv-save-btn{padding:5px 6px;font-size:10.5px;width:100%;white-space:normal;line-height:1.25}
+/* Tombol simpan baris tambah: bulat, hanya ikon '+' tanpa teks */
+.inv-save-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border-radius:999px;line-height:1}
+.inv-save-btn .app-icon{margin:0}
 .inv-add-date{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px}
 .inv-add-date>span:first-child{font-weight:700;flex:none}
 .inv-add-date .inv-in-date{width:auto;flex:0 1 170px}
-.inv-add-hint{color:var(--mut);font-size:10.5px;line-height:1.35}
 .inv-form-2col{display:flex;gap:10px}
 .inv-form-2col>.lb{flex:1;min-width:0}
 .inv-pinjam-fields{margin-top:2px}
@@ -2312,7 +2313,7 @@ select.inv-in{-webkit-appearance:none;appearance:none;padding-right:14px;backgro
   .inv-actions .btn.s{padding:6px 8px;font-size:11px;border-radius:9px}
   .inv-in{padding:7px 6px;font-size:12.5px;border-radius:8px}
   select.inv-in{padding-right:16px;background-position:right 5px center}
-  .inv-save-btn{padding:8px 6px;font-size:11.5px}
+  .inv-save-btn{width:36px;height:36px;padding:0}
   /* Kepala tabel menetap di atas wadah saat daftar digulir ke bawah */
   .inv-table thead th{position:sticky;top:0;z-index:5}
   /* Kolom No + Foto + Nama menetap di tepi kiri saat digeser.
@@ -2322,6 +2323,14 @@ select.inv-in{-webkit-appearance:none;appearance:none;padding-right:14px;backgro
   .inv-table tbody td:nth-child(-n+3),
   .inv-table tfoot tr.inv-add-row:not(.inv-add-row2) td:nth-child(-n+3){position:sticky;z-index:3}
   .inv-table thead th:nth-child(-n+3){z-index:7}
+  /* Urutan tumpuk kepala kolom lengket MENURUN dari kiri: pegangan
+     atur lebar (.lk-handle) menjorok 7px ke kolom sebelahnya, jadi
+     kepala kolom No harus berada DI ATAS kepala kolom Foto (dan Foto
+     di atas Nama) supaya pegangan kolom No tetap bisa ditekan lama —
+     tanpa ini kolom No tidak bisa diatur lebarnya di HP. */
+  .inv-table thead th:nth-child(1){z-index:10}
+  .inv-table thead th:nth-child(2){z-index:9}
+  .inv-table thead th:nth-child(3){z-index:8}
   .inv-table thead th:nth-child(1),.inv-table tbody td:nth-child(1),.inv-table tfoot tr.inv-add-row:not(.inv-add-row2) td:nth-child(1){left:0}
   .inv-table thead th:nth-child(2),.inv-table tbody td:nth-child(2),.inv-table tfoot tr.inv-add-row:not(.inv-add-row2) td:nth-child(2){left:var(--lk-l2,38px)}
   .inv-table thead th:nth-child(3),.inv-table tbody td:nth-child(3),.inv-table tfoot tr.inv-add-row:not(.inv-add-row2) td:nth-child(3){left:var(--lk-l3,92px);box-shadow:10px 0 14px -10px rgba(23,50,77,.35)}
