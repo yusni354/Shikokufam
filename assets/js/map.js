@@ -846,33 +846,31 @@ function petaInisial(nama){const p=String(nama||'?').trim().split(/\s+/);return 
 /* Keadaan peta yang sedang hidup (satu instance Leaflet dalam satu waktu).
    gen bertambah setiap peta dibangun ulang — antrean geocoding sesi lama
    berhenti sendiri. style = pilihan tampilan peta sesi ini. */
-/* Pilihan tampilan peta dasar — TUJUH gaya, semua gratis TANPA kunci
-   API, dan setiap alamat ubinnya diverifikasi benar-benar merespons
-   (uji muat ubin nyata di sekitar Takamatsu pada beberapa tingkat
-   zoom). CARTO SENGAJA tidak dipakai: sejak 2026 servernya
-   mengembalikan ubin placeholder bertuliskan "API KEY REQUIRED"
-   dengan status HTTP sukses, jadi ubin watermark itu lolos deteksi
-   tileerror/timeout dan peta tampil coretan.
-   SEMUA LABEL ROMAJI: atas permintaan pengguna, tidak ada gaya yang
-   menampilkan aksara Jepang (kanji/kana) pada label tempatnya —
-   jadi sumber yang hanya berlabel Jepang diganti padanan Latin
-   terdekat: 'Terang' yang dulu OpenStreetMap standar (label bahasa
-   setempat = Jepang di Jepang) kini Esri Light Gray Canvas;
-   'Jepang Detail' memakai GSI edisi Inggris (english) yang resmi —
-   terverifikasi memuat label romaji ("Takamatsu", "Megijima Is."),
-   dengan batas jujur ubin aslinya hanya sampai zoom 11
-   (maxNativeZoom 11; zoom lebih besar memperbesar ubin zoom 11);
-   'Topografi' yang dulu OpenTopoMap (label setempat) kini Esri
-   World Topo Map; 'Kereta' yang dulu GSI Pale + OpenRailwayMap
-   (keduanya berlabel Jepang) kini dasar pucat Esri Light Gray +
-   lapisan referensi transportasi & tempat Esri yang romaji.
-   url+opts = lapisan dasar gaya itu (dipakai juga oleh peta kecil
-   formulir pin); overlays = lapisan transparan tambahan di atasnya
-   (label satelit / jalur kereta). Catatan jujur: lapisan referensi
-   Esri untuk wilayah Jepang hanya berisi sampai zoom ±12, jadi pada
-   'Satelit + Label' dan 'Kereta' lapisannya dipasang maxNativeZoom
-   12 — label tetap tampil saat peta diperbesar, digambar dari ubin
-   zoom 12. */
+/* Tampilan peta dasar — SATU gaya saja: OpenFreeMap Liberty.
+   Atas keputusan pengguna, semua pilihan gaya lain sudah DIHAPUS:
+   OpenFreeMap Bright dan Positron, serta gaya-gaya raster Jalan
+   (Esri), Terang, Jepang Detail (GSI), Satelit, Satelit + Label,
+   Topografi, dan Kereta. Tidak ada lagi pemilih gaya di halaman
+   peta dan tidak ada lagi setelan sumber peta di Pengaturan —
+   peta SELALU memakai Liberty sejak awal, apa pun isi dokumen
+   setelan sumber peta lama yang mungkin masih tersimpan.
+   Liberty adalah peta vektor GRATIS tanpa kunci API dari proyek
+   sumber terbuka hyperknot/openfreemap, digambar MapLibre GL
+   lewat plugin maplibre-gl-leaflet sebagai lapisan Leaflet biasa
+   — pin, popup kartu, spiderfy, dan geser pin manual tetap
+   bekerja di atasnya persis seperti sebelumnya. styleUrl =
+   dokumen gaya resminya; pustaka GL dimuat MALAS hanya untuk
+   gaya ini (petaMuatMapLibre).
+   Dua hal berikut BUKAN pilihan gaya dan tetap dipertahankan
+   sebagai mekanisme supaya peta tidak pernah kosong:
+   1) Lukisan pertama LOKAL (peta Shikoku yang dibundel, tampil
+      sekejap sebelum ubin daring Liberty selesai dimuat).
+   2) CADANGAN OTOMATIS ke peta raster Esri (PETA_CADANGAN_RASTER
+      di bawah) bila peramban gagal menggambar vektor Liberty —
+      dipilih sistem sendiri lewat rantai petaChain, tidak pernah
+      ditawarkan sebagai pilihan. Panel pin pada formulir anggota
+      tidak berubah: ia tetap memakai urutan rasternya sendiri
+      (PETA_PANEL_PIN_GAYA). */
 /* Atribusi resmi OpenFreeMap: teks ini persis atribusi yang
    disediakan TileJSON OpenFreeMap (sumber datanya) — OpenFreeMap,
    OpenMapTiles, dan OpenStreetMap. Atribusi ini WAJIB tampil saat
@@ -880,72 +878,32 @@ function petaInisial(nama){const p=String(nama||'?').trim().split(/\s+/);return 
    Leaflet hanya dinyalakan untuk gaya itu (lihat petaSyncAtribusi). */
 const PETA_OFM_ATTRIBUTION='<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
 const PETA_STYLES={
-  jalan:{label:'Jalan',desc:'Peta jalan umum',name:'Esri World Street Map',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[]},
-  terang:{label:'Terang',desc:'Peta terang minimalis — label huruf romaji',name:'Esri Light Gray Canvas',url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[
-    {url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'}}
-  ]},
-  jepang:{label:'Jepang Detail',desc:'GSI Jepang edisi Inggris — nama tempat rinci huruf romaji',name:'GSI English (Jepang edisi Inggris)',url:'https://cyberjapandata.gsi.go.jp/xyz/english/{z}/{x}/{y}.png',opts:{maxZoom:19,maxNativeZoom:11,attribution:'&copy; GSI — Geospatial Information Authority of Japan'},overlays:[]},
-  satelit:{label:'Satelit',desc:'Citra satelit / foto udara',name:'Esri World Imagery',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'},overlays:[]},
-  satelitlabel:{label:'Satelit + Label',desc:'Satelit dengan nama tempat, jalan & jalur kereta',name:'Esri World Imagery + Label',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri — Source: Esri, Maxar, Earthstar Geographics'},overlays:[
-    {url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,maxNativeZoom:12,attribution:'Tiles &copy; Esri'}},
-    {url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,maxNativeZoom:12,attribution:'Tiles &copy; Esri'}}
-  ]},
-  topo:{label:'Topografi',desc:'Kontur, jalur kereta & stasiun — label romaji',name:'Esri World Topo Map',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[]},
-  kereta:{label:'Kereta',desc:'Jalur kereta & stasiun menonjol di atas peta pucat — label romaji',name:'Esri Light Gray + Transportasi',url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[
-    {url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,maxNativeZoom:12,attribution:'Tiles &copy; Esri'}},
-    {url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,maxNativeZoom:12,attribution:'Tiles &copy; Esri'}}
-  ]},
-  /* Gaya VEKTOR OpenFreeMap (proyek sumber terbuka hyperknot/
-     openfreemap): ubin vektor GRATIS tanpa kunci API dan tanpa
-     batas, digambar MapLibre GL lewat plugin maplibre-gl-leaflet
-     sebagai lapisan Leaflet biasa — pin, popup kartu, spiderfy, dan
-     geser pin manual tetap bekerja di atasnya persis seperti gaya
-     raster. styleUrl = dokumen gaya resminya; pustaka GL dimuat
-     MALAS hanya bila gaya vektor dipilih (petaMuatMapLibre), dan
-     bila gagal dimuat rantai cadangan menurunkan peta ke Jalan
-     (Esri). Gaya vektor HANYA untuk halaman Peta & Wilayah — panel
-     pin formulir anggota selalu memakai gaya raster Jalan. */
-  ofmliberty:{label:'OpenFreeMap Liberty',desc:'Peta vektor modern berwarna — jalanan rinci & tajam',name:'OpenFreeMap Liberty',vector:true,styleUrl:'https://tiles.openfreemap.org/styles/liberty',attribution:PETA_OFM_ATTRIBUTION,overlays:[]},
-  ofmbright:{label:'OpenFreeMap Bright',desc:'Peta vektor terang bersih bergaya klasik OSM',name:'OpenFreeMap Bright',vector:true,styleUrl:'https://tiles.openfreemap.org/styles/bright',attribution:PETA_OFM_ATTRIBUTION,overlays:[]},
-  ofmpositron:{label:'OpenFreeMap Positron',desc:'Peta vektor abu terang minimal — pin paling menonjol',name:'OpenFreeMap Positron',vector:true,styleUrl:'https://tiles.openfreemap.org/styles/positron',attribution:PETA_OFM_ATTRIBUTION,overlays:[]}
+  ofmliberty:{label:'OpenFreeMap Liberty',desc:'Peta vektor modern berwarna — jalanan rinci & tajam',name:'OpenFreeMap Liberty',vector:true,styleUrl:'https://tiles.openfreemap.org/styles/liberty',attribution:PETA_OFM_ATTRIBUTION,overlays:[]}
 };
-/* Urutan tampil di menu dropdown: gaya raster umum dulu, lalu gaya
-   vektor OpenFreeMap. */
-const PETA_STYLE_ORDER=['jalan','terang','jepang','satelit','satelitlabel','topo','kereta','ofmliberty','ofmbright','ofmpositron'];
-const PM={map:null,layer:null,markers:{},entries:[],tileLayer:null,tileLayers:[],tileOk:0,tileErr:0,tileTimer:null,basemapIdx:0,fallback:false,localLayer:null,onlineProven:false,gen:0,style:'jalan',chain:null,spiderLayer:null,spider:null,spiderTimer:null,clusters:[],clusterOf:{},menuDocBound:false,sementara:false,attribControl:null,glMap:null,glWatchdog:null,glHardTimer:null,glRenderCount:0,glIsiCount:0,resizeObs:null,resizeObsSize:null};
+/* Cadangan raster OTOMATIS (bukan pilihan gaya, tidak tampil di
+   menu mana pun): Esri World Street Map. Dipakai rantai petaChain
+   hanya bila vektor Liberty gagal digambar peramban, supaya peta
+   tidak pernah kosong. */
+const PETA_CADANGAN_RASTER={key:'cadangan',label:'Peta Jalan (cadangan otomatis)',name:'Esri World Street Map',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[]};
+/* Urutan peta dasar panel pin formulir anggota (TIDAK berubah):
+   Esri Jalan -> Esri Terang -> cadangan lokal. */
+const PETA_PANEL_PIN_GAYA=[PETA_CADANGAN_RASTER,{label:'Terang',name:'Esri Light Gray Canvas',url:'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',opts:{maxZoom:19,attribution:'Tiles &copy; Esri'},overlays:[]}];
+const PM={map:null,layer:null,markers:{},entries:[],tileLayer:null,tileLayers:[],tileOk:0,tileErr:0,tileTimer:null,basemapIdx:0,fallback:false,localLayer:null,onlineProven:false,gen:0,style:'ofmliberty',chain:null,spiderLayer:null,spider:null,spiderTimer:null,clusters:[],clusterOf:{},attribControl:null,glMap:null,glWatchdog:null,glHardTimer:null,glRenderCount:0,glIsiCount:0,resizeObs:null,resizeObsSize:null};
 /* Blokir vektor untuk SISA SESI halaman (sampai aplikasi dimuat
    ulang): dipasang pengawas lukisan GL (petaGLMenyerah) sesudah gaya
    vektor terbukti tidak melukis, supaya rantai gaya langsung memakai
    raster dan bidang peta tidak berulang kali kosong pada kunjungan
-   berikutnya. Pilihan EKSPLISIT pengguna dari dropdown gaya membuka
-   blokir ini (lihat petaSetStyle). */
+   berikutnya, sampai aplikasi dimuat ulang. */
 let petaGLDiblokirSesi=false;
 /* Hasil pemeriksaan dukungan WebGL (diingat sesi ini; pemeriksaan
    membuat konteks uji sekali saja). */
 let petaWebGLCache=null;
-/* Gaya awal peta TIDAK lagi dibaca dari pilihan sesi lama
-   (sessionStorage 'sf_peta_style' dibersihkan di sini): gaya awal
-   selalu pilihan admin utama di Pengaturan (dokumen 'sumber_peta').
-   Pilihan dari dropdown peta hanya berlaku SEMENTARA selama
-   kunjungan itu (PM.sementara) dan kembali ke bawaan admin saat
-   halaman Peta dibuka lagi / aplikasi dimuat ulang. */
-try{sessionStorage.removeItem('sf_peta_style')}catch(e){}
-/* ===== Sumber Peta: pilihan admin utama (Pengaturan) =====
-   Tersimpan sebagai dokumen {id:'sumber_peta', gaya} di koleksi
-   'pengaturan' — pola yang sama seperti pesan sambutan — jadi
-   berlaku untuk SELURUH pengguna dan tetap sesudah muat ulang.
-   Semua gaya gratis tanpa kunci API. Dokumen lama mungkin masih
-   menyimpan nilai gaya berbayar / token lama: keduanya DIABAIKAN —
-   gaya yang tidak dikenal jatuh ke 'jalan', dan penyimpanan
-   berikutnya menulis dokumen bersih tanpa token. */
-/* Gaya bawaan yang BENAR-BENAR dipakai: pilihan admin, dengan
-   penjagaan — gaya tak dikenal (termasuk gaya lama yang sudah
-   dihapus) jatuh ke 'jalan' (Esri) yang pasti bekerja. Peta
-   tidak pernah kosong hanya karena bawaan admin tidak bisa dipakai. */
+/* ===== Gaya peta: OpenFreeMap Liberty, satu-satunya =====
+   Tidak ada lagi pilihan gaya untuk siapa pun: dokumen setelan
+   sumber peta lama ('sumber_peta' di koleksi 'pengaturan') TIDAK
+   dibaca lagi — apa pun isinya, peta selalu memakai Liberty. */
 function petaGayaEfektif(){
-  let g=(S.sumberPeta&&S.sumberPeta.gaya)||'jalan';
-  if(!PETA_STYLES[g])g='jalan';
-  return g;
+  return 'ofmliberty';
 }
 /* Definisi gaya siap pakai Leaflet (entri PETA_STYLES + kuncinya). */
 function petaStyleResolved(key){
@@ -953,20 +911,13 @@ function petaStyleResolved(key){
   if(!st)return null;
   return Object.assign({key},st);
 }
-/* Daftar gaya yang DITAWARKAN: semua gaya selalu ada — tujuh gaya
-   raster bebas + tiga gaya vektor OpenFreeMap, semuanya tanpa
-   kunci API. */
-function petaDaftarGayaTersedia(){
-  return PETA_STYLE_ORDER.slice();
-}
 /* ===== MapLibre GL: dimuat MALAS hanya untuk gaya vektor =====
    MapLibre GL JS 4.7.1 + plugin maplibre-gl-leaflet 0.0.22, dari
    jsDelivr, versi DIPIN PERSIS dan dikunci SRI (SHA-384) sama
    seperti pustaka lain aplikasi — berkas CDN yang isinya berubah/
-   dipalsukan ditolak peramban dan peta jatuh ke gaya Jalan.
-   Pemuatan hanya terjadi saat gaya vektor OpenFreeMap pertama
-   dipilih/ditampilkan; halaman lain & gaya raster tidak pernah
-   memikulnya. Kegagalan memuat diingat TIDAK permanen: percobaan
+   dipalsukan ditolak peramban dan peta jatuh ke cadangan raster.
+   Pemuatan hanya terjadi saat halaman Peta pertama ditampilkan;
+   halaman lain tidak pernah memikulnya. Kegagalan memuat diingat TIDAK permanen: percobaan
    berikutnya (gaya dipilih lagi) boleh mengulang. */
 const PETA_GL_PUSTAKA=[
   {jenis:'css',url:'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',sri:'sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V'},
@@ -1014,41 +965,6 @@ function petaMuatMapLibre(){
   })().then(ok=>{if(!ok)petaGLJanji=null;return ok});
   return petaGLJanji;
 }
-/* Masuk halaman Peta = kembali ke bawaan admin: pilihan sementara
-   dari kunjungan sebelumnya dibuang (dipanggil go() di shell.js). */
-function petaResetKeBawaanAdmin(){
-  PM.sementara=false;
-  PM.style=petaGayaEfektif();
-  try{sessionStorage.removeItem('sf_peta_style')}catch(e){}
-}
-function subscribeSumberPeta(){
-  if(!S.db)return ()=>{};
-  try{
-    return S.db.collection('pengaturan').onSnapshot(snap=>{
-      const doc=(snap.docs||[]).find(d=>d.id==='sumber_peta');
-      const data=doc&&typeof doc.data==='function'?doc.data():null;
-      const next={
-        gaya:(data&&typeof data.gaya==='string'&&PETA_STYLES[data.gaya])?data.gaya:'jalan'
-      };
-      const prev=S.sumberPeta||{gaya:'jalan'};
-      if(next.gaya===prev.gaya)return;
-      S.sumberPeta=next;
-      /* Bawaan berubah dari admin / perangkat lain: terapkan sebagai
-         gaya awal, kecuali pengguna sedang memakai pilihan sementara
-         pada kunjungan ini. */
-      if(!PM.sementara)PM.style=petaGayaEfektif();
-      if(S.view==='peta'||S.view==='pengaturan')renderDariData();
-    },error=>{console.error('Sumber peta gagal dimuat:',error)});
-  }catch(error){console.error('Sumber peta gagal dimuat:',error);return ()=>{}}
-}
-async function saveSumberPeta(gaya){
-  const bersih={gaya:PETA_STYLES[gaya]?gaya:'jalan'};
-  if(S.db)await S.db.collection('pengaturan').doc('sumber_peta').set({gaya:bersih.gaya,at:Date.now()});
-  S.sumberPeta=bersih;
-  /* Pilihan yang baru disimpan langsung menjadi gaya awal peta. */
-  PM.sementara=false;
-  PM.style=petaGayaEfektif();
-}
 /* Atribusi OpenFreeMap: class 'peta-ofm-on' pada wadah peta
    menyalakan tampilan kontrol atribusi Leaflet (CSS) — HANYA saat
    lapisan yang benar-benar tampil adalah gaya vektor OpenFreeMap.
@@ -1059,20 +975,19 @@ function petaSyncAtribusi(bp){
   if(!el)return;
   el.classList.toggle('peta-ofm-on',!!(bp&&PETA_STYLES[bp.key]&&PETA_STYLES[bp.key].vector));
 }
-/* Rantai untuk gaya terpilih: gaya itu dulu; bila gagal, kembali ke Jalan
-   (Esri Street); bila itu pun gagal, peta dasar cadangan lokal (data URI).
-   Gaya VEKTOR dilewati sejak awal bila sesi ini sudah memblokirnya
-   (pernah terbukti tidak melukis) atau peramban tidak punya WebGL —
-   dalam kedua keadaan itu vektor tidak akan pernah tampil, jadi
-   rantai langsung mulai dari Jalan dan bidang tidak kosong sedetik
-   pun. */
+/* Rantai peta dasar: Liberty lebih dulu; bila peramban gagal
+   menggambar vektornya, turun OTOMATIS ke cadangan raster Esri;
+   bila itu pun gagal, peta dasar cadangan lokal (data URI).
+   Gaya vektor dilewati sejak awal bila sesi ini sudah memblokirnya
+   (pernah terbukti tidak melukis) atau peramban tidak punya
+   WebGL — dalam kedua keadaan itu vektor tidak akan pernah
+   tampil, jadi rantai langsung mulai dari cadangan raster dan
+   bidang tidak kosong sedetik pun. */
 function petaChain(){
-  let pertama=PM.style||'jalan';
-  if(!PETA_STYLES[pertama])pertama='jalan';
-  if(PETA_STYLES[pertama].vector&&(petaGLDiblokirSesi||!petaWebGLAda()))pertama='jalan';
-  const urutan=[pertama];
-  if(pertama!=='jalan')urutan.push('jalan');
-  return urutan.map(k=>petaStyleResolved(k)).filter(Boolean);
+  const urutan=[];
+  if(!(petaGLDiblokirSesi||!petaWebGLAda()))urutan.push(petaStyleResolved('ofmliberty'));
+  urutan.push(Object.assign({},PETA_CADANGAN_RASTER));
+  return urutan.filter(Boolean);
 }
 /* Buang semua lapisan ubin gaya yang sedang tampil (dasar + overlay).
    Lapisan GL yang ikut terbuang juga melepaskan pengawas lukisannya
@@ -1083,25 +998,6 @@ function petaClearTiles(){
   PM.glMap=null;PM.glRenderCount=0;PM.glIsiCount=0;
   if(PM.tileLayers&&PM.map)PM.tileLayers.forEach(l=>{try{PM.map.removeLayer(l)}catch(e){}});
   PM.tileLayers=[];PM.tileLayer=null;
-}
-/* Samakan tampilan pemilih dropdown dengan gaya yang aktif: label pada
-   tombol pemilih dan tanda centang pada butir menu. */
-function petaSyncStyleUI(){
-  const cur=document.getElementById('peta-style-current');
-  if(cur)cur.textContent=(PETA_STYLES[PM.style]||PETA_STYLES.jalan).label;
-  document.querySelectorAll('.peta-style-item').forEach(b=>{
-    const on=b.getAttribute('data-style')===PM.style;
-    b.classList.toggle('on',on);
-    b.setAttribute('aria-checked',on?'true':'false');
-  });
-}
-/* Tutup menu dropdown gaya peta (dipakai saat gaya dipilih, saat bidang
-   di luar menu diketuk, atau tombol Escape ditekan — tanpa tombol X). */
-function petaTutupMenuStyle(){
-  const menu=document.getElementById('peta-style-menu');
-  if(menu)menu.hidden=true;
-  const tgl=document.getElementById('peta-style-toggle');
-  if(tgl)tgl.setAttribute('aria-expanded','false');
 }
 /* ===== Lukisan pertama LOKAL — bidang peta TIDAK PERNAH kosong =====
    Diagnosis situs live (dengan meta CSP asli + service worker aktif,
@@ -1215,34 +1111,6 @@ function petaLepasLapisanLokal(){
   }
   try{PM.map.removeLayer(layer)}catch(e){}
 }
-/* Ganti tampilan peta: hanya lapisan dasar yang diganti — pin, pilihan
-   anggota, dan posisi peta tidak berubah. Pilihan ini SEMENTARA untuk
-   kunjungan ini saja: membuka lagi halaman Peta / memuat ulang
-   aplikasi mengembalikan peta ke bawaan admin (petaResetKeBawaanAdmin). */
-function petaSetStyle(key){
-  if(!PETA_STYLES[key])return;
-  /* Pilihan EKSPLISIT dari dropdown: memilih gaya vektor langsung
-     membuka blokir sesi dari kegagalan lukis sebelumnya dan vektor
-     dicoba lagi — tetap dengan pengawas lukisan yang sama, jadi
-     bidang peta tidak bisa kosong berlama-lama walau percobaan
-     ulangnya pun gagal melukis. */
-  if(PETA_STYLES[key].vector)petaGLDiblokirSesi=false;
-  PM.style=key;
-  PM.sementara=true;
-  petaSyncStyleUI();
-  petaTutupMenuStyle();
-  if(!PM.map||!petaL())return;
-  if(PM.fallback){
-    PM.fallback=false;
-    const el=document.getElementById('peta-map');if(el)el.style.background='';
-    const nt=document.getElementById('peta-notice');if(nt)nt.style.display='none';
-    /* Lapisan lokal TIDAK dilepas di sini: ia tetap menjadi lukisan
-       yang tampil sampai gaya baru terbukti melukis (petaTryBasemap
-       memasangnya lagi lebih dulu bila sudah sempat terlepas). */
-  }
-  PM.chain=petaChain();
-  petaTryBasemap(0);
-}
 function petaSetAttrib(txt){const el=document.getElementById('peta-attrib');if(el)el.textContent=txt}
 function petaActivateFallback(){
   if(PM.fallback)return;PM.fallback=true;
@@ -1297,7 +1165,7 @@ function petaTryBasemap(idx){
     if(rasterTerbukti)return;rasterTerbukti=true;
     if(PM.tileTimer){clearTimeout(PM.tileTimer);PM.tileTimer=null}
     petaLepasLapisanLokal();
-    petaSetAttrib(idx>0?('Tampilan pilihan tidak terjangkau — memakai '+bp.name+' • Leaflet'):('Peta dasar: '+bp.name+' • Leaflet'));
+    petaSetAttrib('Peta vektor tidak terjangkau — memakai peta cadangan: '+bp.name+' • Leaflet');
   };
   utama.on('tileload',()=>{PM.tileOk++;if(PM.tileOk>=6)rasterSukses()});
   utama.on('load',()=>{if(PM.tileOk>0)rasterSukses()});
@@ -2010,18 +1878,16 @@ function vPeta(){
      tidak tertinggal bisa digeser tanpa jalan keluar dan penempatan
      pin latar tidak terjeda. */
   if(S.petaFixMode){S.petaFixMode=false;S.petaFixNotice=''}
-  /* Gaya awal halaman ini = bawaan admin (Pengaturan), kecuali ada
-     pilihan sementara yang dibuat selama kunjungan ini. */
-  if(!PM.sementara||!PETA_STYLES[PM.style])PM.style=petaGayaEfektif();
+  /* Gaya halaman ini selalu OpenFreeMap Liberty. */
+  PM.style=petaGayaEfektif();
   const {entries,belum}=petaEntries();
   PM.belumList=belum;
   const topBar=h('div',{class:'peta-top'},
     h('h1',{class:'peta-title'},'Peta & Wilayah'));
   /* Kartu peta = petanya sendiri: permukaan Leaflet memenuhi seluruh
      kartu dari tepi ke tepi (tanpa baris judul/keterangan di atas dan
-     tanpa baris kaki di bawah). Pemilih gaya peta (satu tombol yang
-     membuka menu DROPDOWN berisi gaya yang tersedia) & pil jumlah pin
-     MELAYANG di sudut kanan atas peta; pemberitahuan sesaat (mode
+     tanpa baris kaki di bawah). Pil jumlah pin MELAYANG di sudut
+     kanan atas peta; pemberitahuan sesaat (mode
      Perbaiki, progres geocoding, peta cadangan) melayang di sudut
      kiri bawah peta — tidak ada baris teks yang menyisakan celah.
      Kontrol atribusi Leaflet disembunyikan (attributionControl:false +
@@ -2029,16 +1895,9 @@ function vPeta(){
      saat gaya OpenFreeMap tampil: atribusinya wajib tampil menurut
      lisensi datanya dan dinyalakan khusus untuk gaya itu
      (petaSyncAtribusi). */
-  const styleItem=key=>{const st=PETA_STYLES[key];return h('button',{type:'button',class:'peta-style-item'+(PM.style===key?' on':''),'data-style':key,role:'menuitemradio','aria-checked':PM.style===key?'true':'false'},
-    h('span',{class:'peta-style-item-main'},h('b',{},st.label),h('small',{},st.desc)),
-    h('span',{class:'peta-style-check','aria-hidden':'true'},icon('check',14)))};
   const mapCard=h('section',{class:'peta-map-card'},
     h('div',{id:'peta-map',role:'application','aria-label':'Peta anggota Shikoku Family'}),
     h('div',{class:'peta-map-overlay'},
-      h('div',{class:'peta-style-picker'},
-        h('button',{type:'button',class:'peta-style-toggle',id:'peta-style-toggle','aria-haspopup':'true','aria-expanded':'false','aria-controls':'peta-style-menu','aria-label':'Pilih gaya peta'},
-          icon('map',15),h('span',{id:'peta-style-current'},(PETA_STYLES[PM.style]||PETA_STYLES.jalan).label),icon('chevD',15)),
-        h('div',{class:'peta-style-menu',id:'peta-style-menu',role:'menu','aria-label':'Pilihan gaya peta',hidden:'hidden'},...petaDaftarGayaTersedia().map(styleItem))),
       h('span',{class:'peta-count-badge',id:'peta-count'},entries.length+' pin tampil')),
     h('div',{class:'peta-map-notes'},
       h('div',{id:'peta-fix-notice',class:'peta-fix-notice',style:S.petaFixNotice?'display:block':'display:none'},S.petaFixNotice||''),
@@ -2067,29 +1926,11 @@ function initPetaMap(){
     petaLepasPengamatUkuran();
     if(PM.map){try{PM.map.remove()}catch(e){}PM.map=null;PM.layer=null;PM.markers={};PM.tileLayer=null;PM.tileLayers=[];PM.localLayer=null;PM.onlineProven=false;PM.fallback=false;PM.spiderLayer=null;PM.spider=null;PM.clusters=[];PM.clusterOf={};PM.attribControl=null;PM.glMap=null;PM.glRenderCount=0;PM.glIsiCount=0}
     PM.gen=(PM.gen||0)+1;
-    /* Gaya awal = bawaan admin, kecuali pilihan sementara kunjungan ini. */
-    if(!PM.sementara||!PETA_STYLES[PM.style])PM.style=petaGayaEfektif();
+    /* Gaya selalu OpenFreeMap Liberty. */
+    PM.style=petaGayaEfektif();
     const hasilAwal=petaEntries();
     PM.entries=hasilAwal.entries;
     PM.belumList=hasilAwal.belum;
-    /* Pemilih gaya peta: satu tombol membuka menu dropdown berisi
-       semua gaya; memilih butir langsung mengganti gaya dan menutup
-       menu. Mengetuk bidang di luar menu (atau Escape) menutupnya —
-       tanpa tombol X, sesuai pola aplikasi. Penangan dokumen dipasang
-       sekali saja untuk seluruh sesi. */
-    petaSyncStyleUI();
-    const styleToggle=document.getElementById('peta-style-toggle');
-    const styleMenu=document.getElementById('peta-style-menu');
-    if(styleToggle&&styleMenu){
-      styleToggle.onclick=ev=>{ev.stopPropagation();const buka=!!styleMenu.hidden;styleMenu.hidden=!buka;styleToggle.setAttribute('aria-expanded',buka?'true':'false')};
-      styleMenu.onclick=ev=>ev.stopPropagation();
-      styleMenu.querySelectorAll('.peta-style-item').forEach(b=>{b.onclick=ev=>{ev.stopPropagation();petaSetStyle(b.getAttribute('data-style'))}});
-    }
-    if(!PM.menuDocBound){
-      PM.menuDocBound=true;
-      document.addEventListener('click',()=>petaTutupMenuStyle());
-      document.addEventListener('keydown',ev=>{if(ev.key==='Escape')petaTutupMenuStyle()});
-    }
     const search=document.getElementById('peta-search');
     if(search){search.value=S.petaSearch||'';search.oninput=()=>{S.petaSearch=search.value.trim();petaRenderMarkers();petaRenderList();petaRenderStats()}}
     /* Tombol bilah bawah (Semua wilayah / Ke Shikoku / Perbaiki
@@ -2172,7 +2013,7 @@ function initPetaMap(){
 
 /* ===== Panel 'Letakkan Pin di Peta' pada formulir anggota =====
    Peta kecil Leaflet di dalam formulir (bagian alamat di Jepang).
-   Rantai peta dasar sama seperti halaman peta: Esri Jalan → OSM →
+   Rantai peta dasar panel ini: Esri Jalan → Esri Terang →
    cadangan lokal (data URI). Admin mengetuk peta atau menggeser penanda;
    titik terpilih disimpan sementara di FP.temp / S.formPinTemp dan
    baru masuk ke data formulir lewat tombol 'Pakai Posisi Ini' di
@@ -2220,7 +2061,7 @@ function formPinTryBasemap(idx){
   FP.idx=idx;FP.tileOk=0;FP.tileErr=0;
   if(FP.tileTimer){clearTimeout(FP.tileTimer);FP.tileTimer=null}
   if(FP.tileLayer){try{FP.map.removeLayer(FP.tileLayer)}catch(e){}FP.tileLayer=null}
-  const urutan=[PETA_STYLES.jalan,PETA_STYLES.terang];
+  const urutan=PETA_PANEL_PIN_GAYA;
   if(idx>=urutan.length){
     formPinPasangFallbackLokal();
     return;

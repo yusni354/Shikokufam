@@ -1390,32 +1390,11 @@ body.auth-locked .landing{padding-top:0}
    pemberitahuan sesaat melayang di sudut kiri bawah — tidak ada
    baris judul/kaki yang mengambil ruang kartu. */
 .peta-map-overlay{position:absolute;top:10px;right:10px;z-index:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
-/* Pemilih gaya peta: satu tombol pil melayang yang membuka menu
-   dropdown berisi tujuh gaya (Jalan, Terang, Jepang Detail, Satelit,
-   Satelit + Label, Topografi, Kereta). Menu melayang di bawah tombol,
-   rata kanan; gaya aktif bertanda centang. Menutup lewat ketukan di
-   luar menu / memilih gaya / Escape — tanpa tombol X. */
-.peta-style-picker{position:relative}
-.peta-style-toggle{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.95);border:1px solid rgba(255,255,255,.9);box-shadow:0 3px 12px rgba(30,50,70,.28);border-radius:999px;padding:7px 12px;font-family:inherit;font-size:12.5px;font-weight:700;color:#16283a;cursor:pointer;line-height:1.2;white-space:nowrap}
-.peta-style-toggle:hover{background:#fff}
-.peta-style-toggle svg{flex:none;color:#2b7a8c}
-.peta-style-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:700;width:272px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #d7e3ec;border-radius:16px;box-shadow:0 14px 34px rgba(30,50,70,.3);padding:6px;display:flex;flex-direction:column;gap:2px}
-.peta-style-menu[hidden]{display:none}
-.peta-style-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:0;border-radius:11px;padding:8px 10px;cursor:pointer;font-family:inherit;color:#111827}
-.peta-style-item:hover{background:#eef4f7}
-.peta-style-item.on{background:#e7f0f5}
-.peta-style-item-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.peta-style-item-main b{font-size:13.5px;line-height:1.25;color:#16283a}
-.peta-style-item-main small{font-size:11.5px;line-height:1.35;color:#3d5568}
-.peta-style-check{flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:transparent}
-.peta-style-item.on .peta-style-check{background:#2b7a8c}
-.peta-style-check svg{opacity:0}
-.peta-style-item.on .peta-style-check svg{opacity:1}
 .peta-map-overlay .peta-count-badge{box-shadow:0 3px 12px rgba(30,50,70,.28)}
 .peta-map-notes{position:absolute;left:10px;bottom:10px;z-index:600;display:flex;flex-direction:column;gap:6px;max-width:min(540px,calc(100% - 20px));pointer-events:none}
 .peta-map-notes .peta-fix-banner,.peta-map-notes .peta-fix-notice,.peta-map-notes .peta-geo-status,.peta-map-notes .peta-notice{border:1px solid rgba(255,255,255,.75);border-radius:12px;box-shadow:0 3px 12px rgba(30,50,70,.22)}
 .peta-count-badge{display:inline-flex;align-items:center;background:linear-gradient(145deg,#3d9db0,#2b7a8c);color:#fff;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:999px;white-space:nowrap}
-@media (max-width:640px){.peta-style-toggle{padding:6px 10px;font-size:12px}.peta-style-menu{width:248px}.peta-map-overlay{top:8px;right:8px;gap:6px}}
+@media (max-width:640px){.peta-map-overlay{top:8px;right:8px;gap:6px}}
 .peta-geo-status{padding:7px 15px;background:#eef6f8;border-top:1px solid #dcebf0;font-size:12px;color:#2b7a8c;font-weight:600}
 #peta-map{height:480px;width:100%;background:#dbe5ee;z-index:1}
 @media (max-width:640px){#peta-map{height:400px}}

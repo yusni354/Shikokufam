@@ -412,17 +412,6 @@ function vPengaturan(){
   if(!S.mainAdmin)return [h('p',{class:'warn'},'Halaman ini hanya dapat diakses admin utama.')];
   const inp=h('textarea',{rows:3,maxlength:200,placeholder:SAMBUTAN_DEFAULT});
   inp.value=S.sambutan||'';
-  /* ===== Sumber Peta: gaya peta bawaan untuk SELURUH pengguna =====
-     Pilihan gaya tersimpan lewat saveSumberPeta (map.js) sebagai
-     dokumen 'sumber_peta' di koleksi 'pengaturan'. Semua gaya gratis
-     tanpa kunci API — termasuk tiga gaya vektor OpenFreeMap. */
-  const tersimpanPeta=(S.sumberPeta&&typeof S.sumberPeta==='object')?S.sumberPeta:{gaya:'jalan'};
-  const gayaSel=h('select',{'aria-label':'Gaya peta bawaan'});
-  gayaSel.replaceChildren(...petaDaftarGayaTersedia().map(k=>{
-    const st=PETA_STYLES[k];
-    return h('option',{value:k},st.label+' — '+st.desc);
-  }));
-  gayaSel.value=PETA_STYLES[tersimpanPeta.gaya]?tersimpanPeta.gaya:'jalan';
   return [h('h1',{},'Pengaturan'),
     /* Baris Notifikasi Push juga ada di sini (halaman yang sama
        seperti di Profil/akun): hanya Admin Utama & Pengurus;
@@ -435,14 +424,6 @@ function vPengaturan(){
       h('div',{class:'fl'},h('button',{class:'btn',onclick:async()=>{
         try{await saveSambutanPesan(inp.value.trim());alert('Pesan sambutan disimpan.');render()}
         catch(e){alert('Gagal menyimpan pesan: '+(e.message||'periksa koneksi'))}
-      }},'Simpan'))),
-    box(h('b',{},'Sumber Peta'),
-      h('p',{class:'sub'},'Gaya peta bawaan untuk halaman Peta & Wilayah, berlaku untuk semua pengguna. Di halaman peta, pengguna tetap bisa mengganti gaya untuk sementara lewat menu gaya di peta — pilihannya kembali ke bawaan ini saat halaman dimuat ulang.'),
-      h('label',{class:'lb'},'Gaya peta bawaan',gayaSel),
-      h('p',{class:'sub'},'Semua gaya gratis tanpa kunci API. Gaya OpenFreeMap adalah peta vektor modern yang tajam di semua tingkat zoom — Liberty berwarna lengkap, Bright terang bersih, Positron abu terang minimal. Bila gaya yang dipilih tidak terjangkau, peta otomatis memakai gaya Jalan. Panel pin pada formulir anggota selalu memakai gaya Jalan.'),
-      h('div',{class:'fl'},h('button',{class:'btn',onclick:async()=>{
-        try{await saveSumberPeta(gayaSel.value);alert('Sumber peta disimpan.');render()}
-        catch(e){alert('Gagal menyimpan sumber peta: '+(e.message||'periksa koneksi'))}
       }},'Simpan'))),
     kotakPenyimpanan()];
 }

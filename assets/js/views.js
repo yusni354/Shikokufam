@@ -305,7 +305,6 @@ function startDataSubscriptions(){
   add(()=>subscribeSambutan());
   add(()=>subscribeNotifAnggotaBaru());
   add(()=>subscribeLogUnduhanApk());
-  add(()=>subscribeSumberPeta());
   add(()=>subscribeMenuAktif());
   add(()=>subscribeSusunan());
 }
