@@ -1856,19 +1856,22 @@ function petaSelect(en,opts){
     try{const on=document.querySelector('.peta-name-item.on');if(on)on.scrollIntoView({block:'nearest'})}catch(e){}
   }
 }
-/* Halaman Peta: di DESKTOP seluruh isi muat dalam satu tinggi layar
-   TANPA halaman bisa digulir ke bawah — body diberi kelas 'peta-view'
-   oleh render() (views.js) dan CSS mengunci tingginya di layar
-   ≥900px. Susunannya: judul ringkas saja di atas, lalu peta + daftar
-   nama mengisi seluruh ruang utama sampai ke DASAR halaman. TIDAK
-   ada lagi bilah kontrol di bagian bawah: tombol Semua wilayah /
-   Ke Shikoku / Perbaiki Posisi Pin dan pil statistik (Total /
-   Di peta / Wilayah) sudah DIHAPUS atas permintaan pengguna —
-   keterangan wilayah terbaca dari kelompok-kelompok di daftar nama,
-   dan jumlah pin tampil pada pil melayang di atas peta.
-   Di HP berlaku aturan tersendiri: halaman BOLEH
-   digulir alami, peta bertinggi tetap di atas, daftar nama mengalir
-   di bawahnya sampai dasar halaman.
+/* Halaman Peta: di SEMUA ukuran layar seluruh isi muat dalam satu
+   tinggi layar TANPA halaman bisa digulir ke bawah — body diberi
+   kelas 'peta-view' oleh render() (views.js) dan CSS mengunci
+   tingginya. TIDAK ada judul halaman lagi ('Peta & Wilayah' sudah
+   DIHAPUS atas permintaan pengguna): peta mulai tepat di bawah
+   kepala aplikasi. Susunannya: peta TETAP DIAM (fixed) di bagian
+   atas, lalu daftar nama mengisi sisa ruang sampai ke DASAR
+   halaman — HANYA daftar nama yang bisa digulir, di dalam areanya
+   sendiri. Di desktop peta dan panel daftar berdampingan menyamping
+   seperti sebelumnya; di HP peta bertinggi tetap di atas dan panel
+   daftar di bawahnya. TIDAK ada lagi bilah kontrol di bagian
+   bawah: tombol Semua wilayah / Ke Shikoku / Perbaiki Posisi Pin
+   dan pil statistik (Total / Di peta / Wilayah) sudah DIHAPUS atas
+   permintaan pengguna — keterangan wilayah terbaca dari
+   kelompok-kelompok di daftar nama, dan jumlah pin tampil pada pil
+   melayang di atas peta.
    Daftar berkelompok per wilayah dan hanya menampilkan NAMA +
    titik warna wilayah (tanpa alamat) supaya muat banyak. */
 function vPeta(){
@@ -1882,8 +1885,6 @@ function vPeta(){
   PM.style=petaGayaEfektif();
   const {entries,belum}=petaEntries();
   PM.belumList=belum;
-  const topBar=h('div',{class:'peta-top'},
-    h('h1',{class:'peta-title'},'Peta & Wilayah'));
   /* Kartu peta = petanya sendiri: permukaan Leaflet memenuhi seluruh
      kartu dari tepi ke tepi (tanpa baris judul/keterangan di atas dan
      tanpa baris kaki di bawah). Pil jumlah pin MELAYANG di sudut
@@ -1911,7 +1912,7 @@ function vPeta(){
     h('div',{class:'peta-empty',id:'peta-empty',style:'display:none'},'Tidak ada anggota yang cocok. Coba kata pencarian lain atau tampilkan semua wilayah.'));
   const detail=h('section',{id:'peta-detail',class:'peta-detail',style:'display:none'});
   const split=h('div',{class:'peta-split'},mapCard,listPanel,detail);
-  return [h('div',{class:'peta-fit'},topBar,split)];
+  return [h('div',{class:'peta-fit'},split)];
 }
 /* Dipanggil render() sesudah halaman Peta terpasang di DOM: bangun (ulang)
    peta Leaflet dari data terbaru dan pasang semua pengendali halaman.

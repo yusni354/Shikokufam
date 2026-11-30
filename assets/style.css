@@ -1587,30 +1587,25 @@ body.auth-locked .landing{padding-top:0}
 .card .rekap-divider-label{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .card .laporan-table th{white-space:nowrap;overflow-wrap:normal;word-break:normal}
 
-/* ===== Halaman Peta: DESKTOP satu jendela, HP digulir alami =====
+/* ===== Halaman Peta: SATU JENDELA di semua ukuran layar =====
    Saat view Peta aktif, render() memberi body kelas 'peta-view'.
-   Di layar ≥900px body menjadi kolom lentur setinggi layar (header
-   diam di atas, main mengisi sisa tinggi dan TIDAK bisa digulir);
-   .peta-fit menyusun judul ringkas saja di atas, lalu .peta-split:
-   peta sebagai ruang utama lentur + panel daftar nama di kolom
-   kanan, mengisi sampai ke dasar halaman — bilah kontrol bawah
-   (tombol + pil statistik) sudah DIHAPUS atas permintaan pengguna.
-   Hanya daftar nama yang boleh digulir DI DALAM areanya sendiri.
-   Di HP berlaku aturan tersendiri (lihat blok max-width:899px):
-   halaman digulir alami, peta bertinggi tetap di atas, daftar nama
-   mengalir di bawahnya sampai dasar halaman. */
+   Body menjadi kolom lentur setinggi layar (header diam di atas,
+   main mengisi sisa tinggi dan TIDAK bisa digulir) di desktop
+   MAUPUN HP. TIDAK ada judul halaman: .peta-fit langsung memuat
+   .peta-split — peta TETAP DIAM (fixed) di bagian atas dan panel
+   daftar nama mengisi sisa ruang sampai ke dasar halaman; HANYA
+   daftar nama yang boleh digulir, DI DALAM areanya sendiri.
+   Bilah kontrol bawah (tombol + pil statistik) sudah DIHAPUS atas
+   permintaan pengguna. Jarak atas main dibuat rapat supaya peta
+   mulai tepat di bawah kepala aplikasi. */
 body.peta-view{display:flex;flex-direction:column}
-body.peta-view main{width:100%;max-width:1180px;padding:10px 12px 12px;display:flex;flex-direction:column}
-/* Kunci SATU JENDELA tanpa gulir halaman hanya berlaku di layar
-   ≥900px (desktop & tablet besar): body dikunci setinggi layar dan
-   main tidak bisa digulir. Di HP (aturan tersendiri di bawah)
-   halaman peta BOLEH digulir alami — peta bertinggi tetap di atas,
-   daftar nama mengalir di bawahnya mengikuti halaman. */
-@media (min-width:900px){
-  body.peta-view{height:100vh;height:100dvh;overflow:hidden}
-  body.peta-view main{flex:1;min-height:0;overflow:hidden}
-}
-@media (max-width:640px){body.peta-view main{padding:8px 8px 10px}}
+body.peta-view main{width:100%;max-width:1180px;padding:6px 12px 12px;display:flex;flex-direction:column}
+/* Kunci SATU JENDELA tanpa gulir halaman berlaku di SEMUA ukuran
+   layar: body dikunci setinggi layar dan main tidak bisa digulir —
+   peta diam di atas, hanya daftar anggota yang digulir. */
+body.peta-view{height:100vh;height:100dvh;overflow:hidden}
+body.peta-view main{flex:1;min-height:0;overflow:hidden}
+@media (max-width:640px){body.peta-view main{padding:6px 8px 10px}}
 /* isolation di .peta-fit mengurung juga panel detail anggota
    (z-index 1200/1600) ke lapisan halaman, tetap di bawah laci. */
 .peta-fit{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;isolation:isolate}
@@ -1659,25 +1654,24 @@ body.peta-view main{width:100%;max-width:1180px;padding:10px 12px 12px;display:f
 .peta-fit .peta-detail{position:absolute;left:10px;bottom:10px;z-index:1200;width:min(430px,calc(100% - 20px));max-height:calc(100% - 20px);overflow-y:auto;margin-bottom:0}
 .peta-fit .peta-detail h3{font-size:19px}
 @media (max-width:899px){
-  /* ===== Aturan HP tersendiri: halaman BOLEH digulir alami =====
-     Tidak ada kunci tinggi & tidak ada area gulir di dalam panel:
-     peta bertinggi tetap yang lega di bagian atas, lalu daftar nama
-     saja mengalir di bawahnya mengikuti guliran halaman sampai
-     habis. Kontrol tetap ringkas khas layar kecil. */
-  body.peta-view{height:auto;overflow:visible}
-  body.peta-view main{flex:none;min-height:0;overflow:visible}
-  .peta-fit{flex:none;min-height:0}
-  .peta-split{flex-direction:column;flex:none;min-height:0}
+  /* ===== Aturan HP: peta FIXED di atas, HANYA daftar yang digulir =====
+     Halaman terkunci setinggi layar (kunci body.peta-view di atas
+     berlaku juga di sini): peta bertinggi tetap diam di bagian atas
+     dan TIDAK ikut bergeser; panel daftar nama mengisi sisa ruang
+     di bawah peta dan daftar namanya menjadi area gulir sendiri di
+     dalam panel itu. Judul panel & field pencarian tetap diam di
+     atas daftar. Kontrol tetap ringkas khas layar kecil. */
+  .peta-fit{flex:1;min-height:0}
+  .peta-split{flex-direction:column;flex:1;min-height:0}
   .peta-fit .peta-map-card{flex:none}
-  .peta-fit #peta-map{flex:none;height:54vh;min-height:340px}
-  .peta-list-panel{width:auto;flex:0 0 auto;min-height:0}
-  .peta-fit .peta-member-list{flex:none;min-height:0;overflow:visible}
+  .peta-fit #peta-map{flex:none;height:52vh;height:52dvh;min-height:320px}
+  .peta-list-panel{width:auto;flex:1;min-height:0}
+  .peta-fit .peta-member-list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden}
   /* Panel detail HP: LEMBAR BAWAH tetap (fixed) — muncul di bagian
      bawah layar tanpa menutupi seluruh peta, isinya bisa digulir di
      dalam lembarnya sendiri; ditutup lewat tombol 'Kembali ke
      daftar' atau ketuk area peta di luar pin. */
   .peta-fit .peta-detail{position:fixed;left:8px;right:8px;bottom:8px;width:auto;max-height:54vh;z-index:1600}
-  .peta-title{font-size:18px}
 }
 @media (max-height:560px) and (min-width:900px){
   .peta-list-panel{flex-basis:27%}
