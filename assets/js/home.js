@@ -150,6 +150,77 @@ function kotakNotifAnggotaBaru(){
   }
   return box(...anak);
 }
+/* ===== Riwayat Unduhan APK (kotak di halaman Pengaturan) =====
+   Setiap akun yang menekan tombol 'Download Android' di drawer
+   dicatat di sini: akun yang masuk (nama/email) beserta tanggal dan
+   waktu unduhannya. Pola penyimpanannya sama seperti pemberitahuan
+   anggota baru: SATU dokumen {id:'log_unduhan_apk'} di koleksi
+   'pengaturan', berisi daftar entri {akun, at} — terbaru di depan,
+   maksimal 100 entri. Catatannya hanya tampil di kotak 'Riwayat
+   Unduhan APK' pada halaman Pengaturan admin (khusus admin utama). */
+function logUnduhanApkBersih(raw){
+  const daftar=(Array.isArray(raw&&raw.daftar)?raw.daftar:[])
+    .filter(e=>e&&typeof e==='object'&&(String(e.akun||'').trim()||Number(e.at)))
+    .map(e=>({akun:String(e.akun||'').trim(),at:Number(e.at)||0}))
+    .sort((a,b)=>b.at-a.at)
+    .slice(0,100);
+  return {daftar};
+}
+function subscribeLogUnduhanApk(){
+  if(!S.db)return ()=>{};
+  try{
+    return S.db.collection('pengaturan').onSnapshot(snap=>{
+      const doc=(snap.docs||[]).find(d=>d.id==='log_unduhan_apk');
+      const data=doc&&typeof doc.data==='function'?doc.data():null;
+      const next=logUnduhanApkBersih(data);
+      if(JSON.stringify(next)!==JSON.stringify(S.logUnduhanApk||null)){
+        S.logUnduhanApk=next;
+        renderDariData();
+      }
+    },error=>{console.error('Riwayat unduhan APK gagal dimuat:',error)});
+  }catch(error){console.error('Riwayat unduhan APK gagal dimuat:',error);return ()=>{}}
+}
+/* Catat satu unduhan APK. Dipanggil unduhAndroid() (install.js) saat
+   tombol 'Download Android' di drawer ditekan. SELURUH isinya
+   dibungkus try/catch dan pemanggil tidak menunggunya: pencatatan
+   tidak pernah boleh menghambat atau membatalkan unduhan — berkas
+   APK tetap langsung terunduh seperti biasa. */
+async function catatUnduhanApk(){
+  try{
+    if(!S.db||!S.uid)return;
+    const akun=String(S.name||S.email||'').trim();
+    if(!akun)return;
+    const at=Date.now();
+    const cur=S.logUnduhanApk||{daftar:[]};
+    const next={daftar:[{akun,at},...(Array.isArray(cur.daftar)?cur.daftar:[])].slice(0,100)};
+    S.logUnduhanApk=next;
+    await S.db.collection('pengaturan').doc('log_unduhan_apk').set({daftar:next.daftar,at});
+  }catch(e){console.error('Mencatat unduhan APK gagal:',e)}
+}
+/* Kotak 'Riwayat Unduhan APK' di halaman Pengaturan: daftar catatan
+   terbaru (maksimal 20 tampil) memakai pola baris .sec-row seperti
+   kotak Pemberitahuan Anggota Baru. */
+function kotakRiwayatUnduhanApk(){
+  const data=S.logUnduhanApk||{daftar:[]};
+  const daftar=Array.isArray(data.daftar)?data.daftar:[];
+  const anak=[
+    h('div',{class:'notif-head'},
+      h('b',{},icon('download',18),h('span',{},' Riwayat Unduhan APK'))),
+    h('p',{class:'sub',style:'margin-top:8px'},'Catatan akun yang menekan tombol Download Android di drawer, beserta tanggal dan waktu unduhannya.')
+  ];
+  if(!daftar.length){
+    anak.push(h('p',{class:'warn',style:'margin:10px 0 2px'},'Belum ada catatan. Unduhan APK berikutnya akan tercatat di sini.'));
+  }else{
+    daftar.slice(0,20).forEach(e=>{
+      const waktu=new Date(Number(e.at)||0);
+      const waktuTeks=isNaN(waktu)?'':waktu.toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+      anak.push(h('div',{class:'sec-row'},
+        h('div',{class:'sec-row-main'},h('b',{},e.akun||'Akun tidak diketahui'),h('small',{style:'display:block'},waktuTeks))));
+    });
+    if(daftar.length>20)anak.push(h('p',{class:'warn',style:'margin:10px 0 2px'},'Menampilkan 20 catatan terbaru dari '+daftar.length+' catatan.'));
+  }
+  return box(...anak);
+}
 /* ===== Penyimpanan & Berkas (kotak di halaman Pengaturan) =====
    Semua angka DIHITUNG dari data sungguhan saat halaman dibuka atau
    tombol Hitung Ulang ditekan — tidak ada angka tebakan:
@@ -358,6 +429,7 @@ function vPengaturan(){
        fungsi barisNotifikasiPush di push.js yang menjaganya. */
     ...(typeof barisNotifikasiPush==='function'?[barisNotifikasiPush()].filter(Boolean):[]),
     kotakNotifAnggotaBaru(),
+    kotakRiwayatUnduhanApk(),
     box(h('b',{},'Pesan sambutan di Home'),
       inp,
       h('div',{class:'fl'},h('button',{class:'btn',onclick:async()=>{

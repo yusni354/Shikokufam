@@ -44,6 +44,11 @@ function panelPetunjukPasang(platform){
    unduhan bawaan peramban langsung mulai saat itu juga, tanpa cek
    keterjangkauan dan tanpa panel pemberitahuan apa pun. */
 function unduhAndroid(){
+  /* Catat unduhan ini ke riwayat di Pengaturan admin (akun + tanggal
+     & waktu). Pencatatan berjalan di latar, tidak ditunggu, dan
+     fungsi catatnya membungkus dirinya sendiri dengan try/catch —
+     unduhan di bawah tetap langsung mulai apa pun yang terjadi. */
+  try{if(typeof catatUnduhanApk==='function')void catatUnduhanApk()}catch(e){}
   const tautan=document.createElement('a');
   tautan.href=ALAMAT_APK;
   tautan.download='ShikokuFamily.apk';

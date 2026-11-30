@@ -304,6 +304,7 @@ function startDataSubscriptions(){
   if(!S.supabase)add(()=>sub('pengaturan','pengaturan'));
   add(()=>subscribeSambutan());
   add(()=>subscribeNotifAnggotaBaru());
+  add(()=>subscribeLogUnduhanApk());
   add(()=>subscribeSumberPeta());
   add(()=>subscribeMenuAktif());
   add(()=>subscribeSusunan());
