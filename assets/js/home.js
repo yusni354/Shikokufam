@@ -645,67 +645,8 @@ function vHome(){
       h('span',{class:'home-summary-icon'},icon(row.glyph,19)),
       h('span',{class:'home-summary-main'},h('b',{},row.judul),h('small',{},row.isi)),
       row.badge?h('span',{class:'nav-badge'},row.badge):null,
-      h('span',{class:'home-summary-arrow'},'›')))),
-    homeAttendanceChart()
+      h('span',{class:'home-summary-arrow'},'›'))))
   ];
-}
-/* Grafik kehadiran: batang SVG + donat, dihitung murni dari daftar hadir
-   kegiatan yang tampil (peserta & hadir per kegiatan). Skala mulai dari nol. */
-function homeAttendanceChart(){
-  const evs=[...S.events].filter(e=>eventParticipantCount(e)>0).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,6);
-  if(!evs.length)return null;
-  const NS='http://www.w3.org/2000/svg';
-  const rows=evs.map(e=>({judul:e.judul||'Kegiatan komunitas',tanggal:e.tanggal||'',peserta:eventParticipantCount(e),hadir:eventAttendanceCount(e)}));
-  const totalPeserta=rows.reduce((s,r)=>s+r.peserta,0);
-  const totalHadir=rows.reduce((s,r)=>s+r.hadir,0);
-  const belum=totalPeserta-totalHadir;
-  const pct=totalPeserta?Math.round(totalHadir/totalPeserta*100):0;
-  const maxV=Math.max(...rows.map(r=>r.peserta),1);
-  const W=340,H=176,base=140,top=18,plotH=base-top;
-  const slot=W/rows.length,barW=Math.min(30,slot*0.42);
-  const svg=document.createElementNS(NS,'svg');
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
-  svg.setAttribute('class','home-chart-svg');
-  svg.setAttribute('role','img');
-  svg.setAttribute('aria-label','Grafik batang kehadiran per kegiatan');
-  const mk=(tag,attrs,text)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(text!=null)n.textContent=text;svg.append(n);return n};
-  mk('line',{x1:8,y1:base,x2:W-8,y2:base,stroke:'#8fa6b5','stroke-width':1.5});
-  const barCols=['#57a891','#6d9ec4','#9a90cf','#7fb0c9'];
-  rows.forEach((r,i)=>{
-    const cx=slot*i+slot/2;
-    const hp=r.peserta/maxV*plotH,hh=r.hadir/maxV*plotH;
-    mk('rect',{x:cx-barW/2,y:base-hp,width:barW,height:hp,rx:Math.min(9,barW/2),fill:'#c9d8e2'});
-    if(r.hadir>0)mk('rect',{x:cx-barW/2,y:base-hh,width:barW,height:hh,rx:Math.min(9,barW/2),fill:barCols[i%barCols.length]});
-    mk('text',{x:cx,y:base-hp-5,'text-anchor':'middle','font-size':11,'font-weight':700,fill:'#22303c'},String(r.hadir)+'/'+String(r.peserta));
-    const dl=r.tanggal?new Date(r.tanggal+'T00:00:00'):null;
-    const lab=dl&&!isNaN(dl)?dl.toLocaleDateString('id-ID',{day:'numeric',month:'short'}):'Keg. '+(i+1);
-    mk('text',{x:cx,y:base+16,'text-anchor':'middle','font-size':10.5,fill:'#43586a'},lab);
-  });
-  const C=2*Math.PI*34;
-  const hadirLen=totalPeserta?totalHadir/totalPeserta*C:0;
-  const donut=document.createElementNS(NS,'svg');
-  donut.setAttribute('viewBox','0 0 100 100');
-  donut.setAttribute('class','home-donut-svg');
-  donut.setAttribute('role','img');
-  donut.setAttribute('aria-label','Donat kehadiran: '+totalHadir+' dari '+totalPeserta+' peserta hadir');
-  const dk=(tag,attrs,text)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);if(text!=null)n.textContent=text;donut.append(n);return n};
-  dk('circle',{cx:50,cy:50,r:34,fill:'none',stroke:'#b9b3d9','stroke-width':15});
-  if(totalHadir>0)dk('circle',{cx:50,cy:50,r:34,fill:'none',stroke:'#2a8f7d','stroke-width':15,'stroke-dasharray':hadirLen+' '+C,transform:'rotate(-90 50 50)','stroke-linecap':'butt'});
-  dk('text',{x:50,y:48,'text-anchor':'middle','font-size':17,'font-weight':700,fill:'#22303c'},pct+'%');
-  dk('text',{x:50,y:63,'text-anchor':'middle','font-size':9.5,fill:'#43586a'},'hadir');
-  const barsWrap=h('div',{class:'home-chart-bars'},svg,
-    h('div',{class:'home-chart-legend'},
-      h('span',{},h('i',{class:'home-chart-sw',style:'background:#57a891'}),'Hadir (batang berwarna)'),
-      h('span',{},h('i',{class:'home-chart-sw',style:'background:#c9d8e2'}),'Peserta (batang latar)')));
-  const donutWrap=h('div',{class:'home-chart-donut'},donut,
-    h('div',{class:'home-chart-legend home-chart-legend-col'},
-      h('span',{},h('i',{class:'home-chart-sw',style:'background:#2a8f7d'}),'Hadir · '+totalHadir),
-      h('span',{},h('i',{class:'home-chart-sw',style:'background:#b9b3d9'}),'Belum hadir · '+belum),
-      h('span',{},'Total peserta · '+totalPeserta)));
-  return h('section',{class:'home-chart'},
-    h('div',{class:'home-section-heading'},h('h2',{},'Kehadiran kegiatan')),
-    h('div',{class:'home-chart-grid'},barsWrap,donutWrap),
-    h('ul',{class:'home-chart-list'},...rows.map(r=>h('li',{},h('span',{},r.judul),h('b',{},r.hadir+'/'+r.peserta+' hadir')))));
 }
 function vDash(){
   const c=(glyph,t,n,v)=>h('button',{class:'card',onclick:()=>go(v)},

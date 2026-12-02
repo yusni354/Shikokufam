@@ -1019,22 +1019,6 @@ input,textarea,select{background:#f4f8fa;border-color:#bfcfdb}
 /* Kartu wilayah: semburat pastel sesuai warna wilayah */
 .home-region-card{background:color-mix(in srgb,var(--region-color,#718096) 10%,#fbfdfe);border-color:rgba(255,255,255,.85);border-radius:20px;box-shadow:8px 10px 20px rgba(70,95,115,.14),-4px -4px 12px rgba(255,255,255,.5)}
 .home-region-member:hover{background:rgba(255,255,255,.65)}
-/* Grafik kehadiran Home */
-.home-chart{background:#eef4f7;border:1px solid rgba(255,255,255,.85);border-radius:24px;padding:16px;margin-top:22px;box-shadow:10px 12px 24px rgba(70,95,115,.16),-6px -6px 18px rgba(255,255,255,.6)}
-.home-chart .home-section-heading{margin:0 2px 12px}
-.home-chart-grid{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
-.home-chart-bars{flex:1 1 280px;min-width:0}
-.home-chart-svg{width:100%;height:auto;display:block}
-.home-chart-donut{flex:0 1 170px;margin:0 auto;text-align:center}
-.home-donut-svg{width:132px;height:132px}
-.home-chart-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:#3d5568}
-.home-chart-legend-col{flex-direction:column;gap:5px;text-align:left;margin-top:10px}
-.home-chart-legend span{display:inline-flex;align-items:center;gap:6px}
-.home-chart-sw{display:inline-block;width:12px;height:12px;border-radius:4px;flex:none}
-.home-chart-list{list-style:none;margin:14px 0 0;padding:0;border-top:1px solid #cfdde7}
-.home-chart-list li{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid #dde7ee;font-size:13px;color:#22384c}
-.home-chart-list li span{min-width:0;overflow-wrap:anywhere}
-.home-chart-list li b{flex:none}
 /* Sambutan halaman masuk mengikuti hero gelap referensi */
 .hero{background:linear-gradient(140deg,#3a5069,#24344a);color:#eef5f9;box-shadow:0 16px 34px rgba(20,35,50,.35)}
 .hero h1{color:#ffffff;margin-bottom:2px}
@@ -1887,7 +1871,6 @@ header .logo{border-radius:13px}
 .home-event{border-radius:18px;padding:13px 14px;box-shadow:6px 8px 18px rgba(70,95,115,.1),-3px -3px 10px rgba(255,255,255,.5)}
 .home-event b{line-height:1.35}
 .home-duty{border-radius:18px;padding:13px 14px}
-.home-chart{border-radius:22px;padding:18px;margin-top:24px}
 .home-admin-link{border-radius:18px;padding:15px;transition:background .15s ease,transform .15s ease}
 .home-admin-link:hover{background:#dcebf3}
 .home-admin-link:active{transform:scale(.99)}
@@ -2643,7 +2626,6 @@ select{padding-right:36px;background-position:right 12px center}
 .home-stats{margin-bottom:14px}
 .home-shortcuts{gap:8px}
 .home-shortcut{min-height:88px;padding:10px}
-.home-chart{margin-top:14px;padding:13px}
 /* Kepala Kegiatan: formulir buat + saringan tahun/bulan + judul daftar */
 .activity-create h2{font-size:18px;margin-bottom:8px}
 .activity-create input,.activity-create textarea{padding:8px 11px}
