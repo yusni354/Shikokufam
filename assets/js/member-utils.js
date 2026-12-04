@@ -13,6 +13,10 @@ function memberRegion(member){
    - alumni: true
    - alumniKeterangan: 'Pulang' | 'Pindah kelompok' (dipilih
      pengelola saat memindahkan)
+   - alumniKelompokTujuan: nama kelompok tujuan, HANYA terisi bila
+     keterangannya 'Pindah kelompok' (dipilih dari nama kelompok
+     yang sudah pernah dipakai alumni lain atau diketik baru oleh
+     pengelola saat memindahkan); untuk 'Pulang' selalu kosong
    - alumniWilayahAsal: wilayah anggota saat dipindahkan (potret,
      supaya keterangan wilayah asal tidak berubah bila datanya
      kelak diedit)
@@ -30,6 +34,35 @@ function alumniKeterangan(member){
   if(raw.includes('pindah'))return 'Pindah kelompok';
   if(raw.includes('pulang'))return 'Pulang';
   return String(member&&member.alumniKeterangan||'').trim();
+}
+function alumniKelompokTujuan(member){
+  return String(member&&member.alumniKelompokTujuan||'').trim();
+}
+/* Label keterangan alumni lengkap untuk tampilan: keterangan
+   'Pindah kelompok' yang punya kelompok tujuan tampil sebagai
+   'Pindah kelompok — <nama kelompok>'; keterangan lain tampil
+   apa adanya. */
+function alumniKeteranganLabel(member){
+  const ket=alumniKeterangan(member);
+  const tujuan=alumniKelompokTujuan(member);
+  return ket==='Pindah kelompok'&&tujuan?ket+' — '+tujuan:ket;
+}
+/* Daftar nama kelompok tujuan yang sudah pernah dipakai alumni
+   lain: unik (tidak peka huruf besar/kecil, ejaan pertama yang
+   menang), urut abjad. Inilah sumber saran combobox kelompok
+   tujuan pada panel Pindah ke Alumni — nama baru yang diketik
+   pengelola ikut masuk daftar ini begitu tersimpan pada data
+   alumni anggota yang dipindahkan, tanpa daftar terkelola
+   terpisah. */
+function alumniKelompokTujuanList(){
+  const seen=new Map();
+  alumniList().forEach(member=>{
+    const nama=alumniKelompokTujuan(member);
+    if(!nama)return;
+    const k=nama.toLowerCase();
+    if(!seen.has(k))seen.set(k,nama);
+  });
+  return [...seen.values()].sort((a,b)=>a.localeCompare(b,'id'));
 }
 function alumniWilayahAsal(member){
   const asal=String(member&&member.alumniWilayahAsal||'').trim();

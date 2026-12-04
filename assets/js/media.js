@@ -35,26 +35,66 @@ function hydrateMemberMedia(){
     }).finally(()=>S.memberMediaPending.delete(path));
   });
 }
-/* Baca berkas sebagai data URL (dipakai mode lokal untuk foto, dokumen, dan lampiran) */
-function readFileAsDataUrl(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||new Error('File tidak dapat dibaca'));reader.readAsDataURL(file)})}
-async function readLocalImageDataUrl(file){
-  if(!file.type||!file.type.startsWith('image/'))return readFileAsDataUrl(file);
+/* Baca berkas sebagai data URL (dipakai mode lokal untuk foto, dokumen, dan lampiran).
+   onProgress (opsional) menerima persen byte yang sudah terbaca — progres
+   SUNGGUHAN dari FileReader, dipakai bilah progres Tombol Unggah V2. */
+function readFileAsDataUrl(file,onProgress){return new Promise((resolve,reject)=>{const reader=new FileReader();if(typeof onProgress==='function')reader.onprogress=e=>{if(e.lengthComputable&&file.size)onProgress(Math.min(99,Math.round(e.loaded/file.size*100)))};reader.onload=()=>{if(typeof onProgress==='function')onProgress(100);resolve(String(reader.result||''))};reader.onerror=()=>reject(reader.error||new Error('File tidak dapat dibaca'));reader.readAsDataURL(file)})}
+async function readLocalImageDataUrl(file,onProgress){
+  if(!file.type||!file.type.startsWith('image/'))return readFileAsDataUrl(file,onProgress);
   try{
     const bitmap=await createImageBitmap(file);
     const scale=Math.min(1,1024/Math.max(bitmap.width,bitmap.height));
-    if(scale>=1&&file.size<700000){if(bitmap.close)bitmap.close();return readFileAsDataUrl(file)}
+    if(scale>=1&&file.size<700000){if(bitmap.close)bitmap.close();return readFileAsDataUrl(file,onProgress)}
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(bitmap.width*scale));
     canvas.height=Math.max(1,Math.round(bitmap.height*scale));
     canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
     if(bitmap.close)bitmap.close();
-    return canvas.toDataURL('image/jpeg',0.82);
-  }catch(e){return readFileAsDataUrl(file)}
+    const hasil=canvas.toDataURL('image/jpeg',0.82);
+    if(typeof onProgress==='function')onProgress(100);
+    return hasil;
+  }catch(e){return readFileAsDataUrl(file,onProgress)}
 }
-async function uploadPrivateMemberMedia(file){
+/* Unggah satu berkas ke bucket Storage lewat XHR ke endpoint REST yang
+   SAMA persis dengan yang dipakai klien Supabase (POST /storage/v1/object/
+   <bucket>/<path>, token sesi pengguna sendiri) — bedanya hanya XHR
+   memberi peristiwa progres byte SUNGGUHAN, sedangkan klien biasa tidak.
+   Hasil akhirnya identik: berkas tersimpan di bucket pada path yang sama.
+   Dipakai hanya bila pemanggil meminta laporan progres (Tombol Unggah V2). */
+async function unggahStorageDenganProgres(bucket,path,file,onProgress){
+  const sesi=await S.supabase.auth.getSession();
+  const token=sesi&&sesi.data&&sesi.data.session?sesi.data.session.access_token:'';
+  if(!token)throw new Error('Sesi login tidak tersedia untuk mengunggah berkas.');
+  const dasar=String(window.SUPABASE_CONFIG.url||'').replace(/\/+$/,'');
+  const alamat=dasar+'/storage/v1/object/'+bucket+'/'+String(path).split('/').map(encodeURIComponent).join('/');
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',alamat);
+    xhr.setRequestHeader('Authorization','Bearer '+token);
+    xhr.setRequestHeader('apikey',window.SUPABASE_CONFIG.anonKey);
+    xhr.setRequestHeader('x-upsert','false');
+    xhr.setRequestHeader('cache-control','max-age=3600');
+    if(file.type)xhr.setRequestHeader('Content-Type',file.type);
+    if(typeof onProgress==='function')xhr.upload.onprogress=e=>{if(e.lengthComputable&&file.size)onProgress(Math.min(99,Math.round(e.loaded/file.size*100)))};
+    xhr.onload=()=>{
+      if(xhr.status>=200&&xhr.status<300){if(typeof onProgress==='function')onProgress(100);resolve();return}
+      let pesan='Unggah gagal ('+xhr.status+')';
+      try{const j=JSON.parse(xhr.responseText||'{}');pesan=j.message||j.error||pesan}catch(e){}
+      const err=new Error(pesan);err.statusCode=String(xhr.status);reject(err);
+    };
+    xhr.onerror=()=>reject(new Error('Jaringan gagal saat mengunggah berkas.'));
+    xhr.onabort=()=>reject(new Error('Unggahan dibatalkan.'));
+    xhr.send(file);
+  });
+}
+async function uploadPrivateMemberMedia(file,onProgress){
   if(!S.supabase||!S.uid)throw new Error('Login Supabase diperlukan untuk mengunggah media anggota.');
   const safeName=(file.name||'lampiran').replace(/[^a-zA-Z0-9._-]/g,'-');
   const path='members/'+S.uid+'/'+crypto.randomUUID()+'-'+safeName;
+  if(typeof onProgress==='function'){
+    await unggahStorageDenganProgres('member-files',path,file,onProgress);
+    return path;
+  }
   const {error}=await S.supabase.storage.from('member-files').upload(path,file,{contentType:file.type||'application/octet-stream'});
   if(error)throw error;
   return path;

@@ -2781,7 +2781,7 @@ input,textarea,select{padding:8px 11px}
 .alumni-name{display:block;font-size:15.5px;line-height:1.3;overflow-wrap:anywhere}
 .alumni-card-info>small{display:block;margin-top:3px;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 .alumni-badges{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}
-.alumni-ket-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700}
+.alumni-ket-badge{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
 .alumni-ket-badge.ket-pulang{background:#dff4e8;color:#146c43}
 .alumni-ket-badge.ket-pindah{background:#fbeecd;color:#8a5a12}
 .alumni-date{font-size:12px;color:var(--mut)}
@@ -2790,6 +2790,13 @@ input,textarea,select{padding:8px 11px}
    Edit data anggota) diberi jarak antar tombol. */
 .pindah-card .lb{margin-top:6px}
 .pindah-card .confirm-actions{margin-top:10px}
+/* Kolom kelompok tujuan pada tahap Pindah ke Alumni (hanya tampil
+   untuk keterangan 'Pindah kelompok'): combobox pilih-atau-ketik
+   memakai rangka .anggota-picker/.anggota-saran yang sama dengan
+   pemilih lain di aplikasi; petunjuk kecil di bawah field
+   menjelaskan pilih-atau-ketiknya. */
+.pindah-card .alumni-kelompok-picker input{width:100%}
+.alumni-kelompok-hint{font-size:12.5px;color:var(--mut);margin-top:6px}
 .member-detail-actions{gap:10px;flex-wrap:wrap}
 /* Tombol Hapus anggota di Kartu ID & panel konfirmasinya: warna
    bahaya lembut, senada pola tombol bahaya aplikasi yang sudah ada
@@ -2881,4 +2888,61 @@ input,textarea,select{padding:8px 11px}
 @media (max-width:340px){
   .member-tile-initial{width:46px;height:46px;font-size:20px}
   .member-tile-overlay{padding:26px 5px 8px}
+}
+
+/* ===== Tombol Unggah V2 (pola unggah beranimasi) =====
+   Dipakai semua tempat unggah foto & lampiran: pil formulir
+   (foto anggota, dokumen, foto nota, foto barang), area seret-tempel
+   formulir anggota, dan strip ringkas di kolom pesan. Tahapnya:
+   diam -> diseret berkas -> mengunggah (bilah hijau + persen) ->
+   selesai (hijau penuh "✓ Terunggah" + partikel) -> kembali diam.
+   Gerakan morph halus (warna/lebar), tanpa pantulan/putaran. */
+.uv2{position:relative;display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:999px;background:var(--card);border:2px solid #bcd6e4;color:var(--acc);font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 4px 12px rgba(47,134,184,.14),inset 0 2px 3px #fff;transition:border-color .25s ease,background .25s ease,color .25s ease,box-shadow .25s ease;max-width:100%;-webkit-tap-highlight-color:transparent;user-select:none}
+.uv2:hover{border-color:#8fc3dd}
+.uv2:focus-visible{outline:none;box-shadow:0 0 0 4px rgba(47,143,193,.25)}
+.uv2-fill{position:absolute;inset:0;width:0%;border-radius:inherit;background:linear-gradient(90deg,#3ecf6f,#1f9d55);transition:width .25s ease;pointer-events:none}
+.uv2-isi{position:relative;z-index:1;display:inline-flex;align-items:center;gap:8px;min-width:0}
+.uv2-ikon{display:inline-flex;flex:none}
+.uv2-teks{white-space:nowrap}
+.uv2-sub{font-size:12px;color:var(--mut);font-weight:400}
+.uv2-chip{display:none;align-items:center;gap:5px;background:rgba(255,255,255,.88);color:#14532d;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;max-width:170px}
+.uv2-chip-nama{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uv2-persen{display:none;font-variant-numeric:tabular-nums;font-size:13px}
+.uv2-centang{display:none;align-items:center}
+.uv2-melayang{position:absolute;top:-11px;right:12px;z-index:2;display:inline-flex;color:#7fb3d5;pointer-events:none;animation:uv2Melayang 2.6s ease-in-out infinite alternate}
+.uv2-mengunggah{color:#fff;border-color:#1f9d55}
+.uv2-mengunggah .uv2-ikon,.uv2-mengunggah .uv2-teks,.uv2-mengunggah .uv2-sub,.uv2-mengunggah .uv2-melayang{display:none}
+.uv2-mengunggah .uv2-chip{display:inline-flex}
+.uv2-mengunggah .uv2-persen{display:inline}
+.uv2-selesai{color:#fff;border-color:#1f9d55}
+.uv2-selesai .uv2-ikon,.uv2-selesai .uv2-teks,.uv2-selesai .uv2-sub,.uv2-selesai .uv2-chip,.uv2-selesai .uv2-persen,.uv2-selesai .uv2-melayang{display:none}
+.uv2-selesai .uv2-centang{display:inline-flex}
+.uv2-seret{border-style:dashed;border-color:#1f9d55;background:#e7f7ee;color:#146c43}
+.uv2-partikel{position:absolute;left:50%;top:50%;z-index:3;width:7px;height:7px;border-radius:50%;pointer-events:none;animation:uv2Letup .9s ease-out forwards}
+@keyframes uv2Melayang{from{transform:translateY(0)}to{transform:translateY(-5px)}}
+@keyframes uv2Letup{0%{transform:translate(-50%,-50%) scale(1);opacity:1}100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.35);opacity:0}}
+/* Varian pil ringkas: tombol pilih berkas di baris formulir */
+.uv2-ringkas{padding:7px 13px;font-size:13px}
+.uv2-ringkas .uv2-melayang{top:-9px;right:8px}
+/* Varian besar: area seret-tempel lebar (pengganti drop-zone lama) */
+.uv2-besar{display:flex;width:100%;justify-content:center;padding:24px 16px 18px;margin-top:10px;border-style:dashed;border-radius:18px;text-align:center}
+.uv2-besar .uv2-isi{flex-direction:column;gap:5px}
+.uv2-besar .uv2-teks{font-size:15px;color:var(--ink)}
+.uv2-besar .uv2-melayang{top:-12px;right:18px}
+.uv2-besar.uv2-seret .uv2-teks{color:#146c43}
+.uv2-besar.uv2-mengunggah .uv2-isi,.uv2-besar.uv2-selesai .uv2-isi{flex-direction:row}
+.uv2-besar.uv2-mengunggah .uv2-teks,.uv2-besar.uv2-selesai .uv2-teks{color:#fff}
+/* Strip ringkas di kolom pesan: lebar penuh mengikuti daftar lampiran */
+.uv2-strip{display:flex;width:100%;padding:8px 13px;font-size:13px;cursor:default}
+.uv2-strip .uv2-chip{max-width:220px}
+.attachment-list .uv2-strip{margin-top:2px}
+.attachment-chip{display:inline-flex;align-items:center;gap:5px;background:#eef4f8;border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin:2px 4px 2px 0;font-size:12px;color:var(--ink)}
+.attachment-chip-nama{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Isyarat seret-tempel pada area composer / kartu (desktop) */
+.uv2-drop-area{position:relative}
+.uv2-drop-area.uv2-seret-area::after{content:'Lepaskan untuk mengunggah';position:absolute;inset:4px;z-index:4;display:grid;place-items:center;border:2px dashed #1f9d55;border-radius:14px;background:rgba(231,247,238,.94);color:#146c43;font-weight:700;font-size:13px;pointer-events:none}
+@media (prefers-reduced-motion:reduce){
+  .uv2-melayang{animation:none}
+  .uv2-partikel{animation:none;opacity:0}
+  .uv2-fill{transition:none}
 }

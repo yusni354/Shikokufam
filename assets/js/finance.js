@@ -21,25 +21,30 @@ function canEditFinance(record){return Boolean(S.admin||String(record.uid||'')==
 async function upNotaFinance(file){
   if(!file||!S.financeForm)return;
   const targetForm=S.financeForm;
-  S.financePhotoState={form:targetForm,status:'uploading',message:'Mengunggah foto nota...'};
+  S.financePhotoState={form:targetForm,status:'uploading',progress:0,fileName:file.name||'',message:'Mengunggah foto nota...'};
   render();
+  /* Progres SUNGGUHAN unggahan -> status bersama -> bilah Tombol Unggah V2. */
+  const laporProgres=p=>{
+    const st=S.financePhotoState;
+    if(st&&st.form===targetForm&&st.status==='uploading'){st.progress=p;if(typeof uv2Segarkan==='function')uv2Segarkan()}
+  };
   try{
     let id;
     if(S.supabase){
       try{
-        id=await uploadPrivateMemberMedia(file);
+        id=await uploadPrivateMemberMedia(file,laporProgres);
       }catch(uploadError){
         /* Bucket bersama menolak (mis. akun bukan admin): pakai mekanisme
            lokal yang sama seperti media anggota mode lokal — foto diperkecil
            lalu tertanam pada catatan ini. */
         console.error('Unggah nota ke penyimpanan bersama gagal, memakai salinan tertanam:',uploadError);
-        id=await readLocalImageDataUrl(file);
+        id=await readLocalImageDataUrl(file,laporProgres);
       }
     }else{
-      id=await readLocalImageDataUrl(file);
+      id=await readLocalImageDataUrl(file,laporProgres);
     }
     targetForm.nota=id;
-    S.financePhotoState={form:targetForm,status:'success',message:'Foto nota terlampir. Simpan belanja untuk menyimpan perubahan.'};
+    S.financePhotoState={form:targetForm,status:'success',progress:100,fileName:file.name||'',message:'Foto nota terlampir. Simpan belanja untuk menyimpan perubahan.'};
     render();
   }catch(error){
     console.error('Unggah foto nota gagal:',error);
@@ -67,8 +72,8 @@ function financeEditor(){
     form.nota&&h('img',{class:'fin-nota-preview',...memberMediaAttributes(form.nota,'src'),alt:'Foto nota'}),
     photoState&&h('p',{class:'warn '+(photoState.status==='error'?'storage-warning':'')},photoState.message),
     h('div',{class:'fl'},
-      pick('Ambil foto','image/*',1,file=>upNotaFinance(file)),
-      pick('Pilih foto','image/*',0,file=>upNotaFinance(file)),
+      pick('Ambil foto','image/*',1,file=>upNotaFinance(file),()=>S.financePhotoState&&S.financePhotoState.form===S.financeForm?S.financePhotoState:null),
+      pick('Pilih foto','image/*',0,file=>upNotaFinance(file),()=>S.financePhotoState&&S.financePhotoState.form===S.financeForm?S.financePhotoState:null),
       form.nota&&h('button',{class:'btn s btn-eh',onclick:()=>{form.nota='';render()}},'Hapus foto')),
     h('label',{class:'lb'},'Catatan',catatan),
     h('div',{class:'fl'},

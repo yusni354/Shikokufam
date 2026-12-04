@@ -138,8 +138,10 @@ function vMembers(){
    Daftar anggota yang sudah dipindahkan ke alumni dari Kartu ID
    mereka (tombol Pindah, khusus Pengurus & Admin Utama). Tiap kartu
    menampilkan foto, nama, wilayah asal (wilayah saat dipindahkan),
-   dan keterangan alumni-nya: 'Pulang' atau 'Pindah kelompok',
-   lengkap dengan tanggal dipindahkannya bila tercatat. Seluruh
+   dan keterangan alumni-nya: 'Pulang' atau 'Pindah kelompok'
+   (yang terakhir menyertakan nama kelompok tujuannya, mis.
+   'Pindah kelompok — <nama kelompok>'), lengkap dengan tanggal
+   dipindahkannya bila tercatat. Seluruh
    kartu bisa diketuk untuk membuka Kartu ID lengkap alumni itu
    (detailCard, sama seperti kartu anggota aktif — lewat
    openMember(member,'alumni') asal Alumni dicatat, jadi tombol
@@ -159,7 +161,7 @@ function vAlumni(){
   ketSel.value=S.alumniFilterKet||'';
   const count=h('p',{class:'member-results-count'}),list=h('div',{class:'alumni-list'});
   function alumniCard(member){
-    const asal=alumniWilayahAsal(member),ket=alumniKeterangan(member);
+    const asal=alumniWilayahAsal(member),ket=alumniKeterangan(member),ketLabel=alumniKeteranganLabel(member);
     const tanggal=String(member.alumniTanggal||'').trim();
     const tanggalLabel=tanggal?(()=>{const d=new Date(tanggal+'T00:00:00');return isNaN(d)?'':d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})})():'';
     return h('article',{class:'member-card alumni-card',style:'--region-color:'+regionColor(asal==='Tanpa Wilayah'?'Belum dipilih':asal),title:'Lihat kartu ID '+(member.nama||'alumni'),onclick:()=>{
@@ -170,7 +172,7 @@ function vAlumni(){
         h('b',{class:'alumni-name'},(member.nama||'Nama belum diisi').toUpperCase()),
         h('small',{},'Wilayah asal: '+asal),
         h('div',{class:'alumni-badges'},
-          ket?h('span',{class:'alumni-ket-badge '+(ket==='Pulang'?'ket-pulang':'ket-pindah')},ket):null,
+          ket?h('span',{class:'alumni-ket-badge '+(ket==='Pulang'?'ket-pulang':'ket-pindah')},ketLabel):null,
           tanggalLabel?h('span',{class:'alumni-date'},tanggalLabel):null)));
   }
   function draw(){
@@ -178,7 +180,7 @@ function vAlumni(){
     const semua=alumniList();
     const rows=semua.filter(member=>
       (!S.alumniFilterKet||alumniKeterangan(member)===S.alumniFilterKet)&&
-      (!query||[member.nama,alumniWilayahAsal(member),alumniKeterangan(member)].some(value=>String(value||'').toLowerCase().includes(query)))
+      (!query||[member.nama,alumniWilayahAsal(member),alumniKeterangan(member),alumniKelompokTujuan(member)].some(value=>String(value||'').toLowerCase().includes(query)))
     ).sort((a,b)=>((b.alumniAt||b.at||0)-(a.alumniAt||a.at||0))||(a.nama||'').localeCompare(b.nama||'','id'));
     const jmlPulang=semua.filter(member=>alumniKeterangan(member)==='Pulang').length;
     const jmlPindah=semua.length-jmlPulang;
@@ -250,16 +252,127 @@ function hydrateMemberQrCodes(){
    2) 'Pindah ke Alumni' — pengelola wajib memilih keterangan
       'Pulang' atau 'Pindah kelompok'; anggota ditandai alumni
       (lihat isAlumni di member-utils.js), hilang dari daftar
-      anggota aktif, dan tampil di halaman Alumni.
+      anggota aktif, dan tampil di halaman Alumni. Bila keterangan
+      yang dipilih 'Pindah kelompok', tampil satu kolom kelompok
+      tujuan (combobox alumniPilihKelompokTujuan): pengelola bisa
+      MEMILIH nama kelompok yang sudah pernah dipakai alumni lain
+      atau MENGETIK nama kelompok baru; nama itu tersimpan pada
+      dokumen anggota sebagai alumniKelompokTujuan dan tampil
+      menyertai keterangan di kartu Alumni & Kartu ID. Untuk
+      'Pulang' kolom itu tidak tampil dan nilainya selalu kosong.
    Untuk ALUMNI panelnya berbeda: 'Kembalikan ke Anggota Aktif' —
    pengelola memilih wilayah tujuan (semua wilayah berlaku,
    termasuk wilayah asalnya), status alumninya dihapus
-   (alumni/keterangan/wilayah asal/tanggal dikosongkan), dan ia
-   kembali tampil di daftar anggota aktif wilayah tersebut.
+   (alumni/keterangan/kelompok tujuan/wilayah asal/tanggal
+   dikosongkan), dan ia kembali tampil di daftar anggota aktif
+   wilayah tersebut. Pindah Wilayah juga membersihkan kelompok
+   tujuan alumni, untuk berjaga bila datanya masih menyisakannya.
    Panel memakai pola aplikasi: lapisan confirm-overlay, mengetuk
    bidang di luar kotak menutupnya, tanpa tombol X.
    Keadaan panel: S.memberMove = {id, tahap:'pilih'|'wilayah'|
-   'alumni'|'aktifkan', keterangan}. */
+   'alumni'|'aktifkan', keterangan, kelompokTujuan}. */
+/* ===== Pemilih kelompok tujuan alumni: combobox pilih-atau-ketik =====
+   Pola yang sama dengan pemilih petugas piket & pemegang dapukan:
+   satu field teks; mengetik menyaring daftar saran melayang di
+   bawah field, menyentuh field menampilkan seluruh daftar. Sumber
+   saran = nama kelompok tujuan yang sudah pernah dipakai alumni
+   lain (alumniKelompokTujuanList di member-utils.js, diambil segar
+   setiap daftar dibuka). Nama BOLEH diketik baru: teks yang tidak
+   ada di daftar tetap menjadi nilai (baris 'Pakai nama baru …'
+   menawarkannya secara eksplisit) dan ikut tersimpan sebagai
+   kelompok tujuan alumni ini — sesudah tersimpan, nama itu
+   otomatis ditawarkan untuk alumni berikutnya. Daftar menutup
+   saat memilih saran atau menyentuh bidang di luar (tanpa tombol
+   X). Nilai komponen (.value) = teks nama kelompok saat ini. */
+function alumniPilihKelompokTujuan(nilaiAwal,onChange){
+  let nilai=String(nilaiAwal||'');
+  let terpancang=nilai;
+  const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
+  let sorot=-1;
+  let barisPilihan=[];
+  const input=h('input',{type:'text',placeholder:'Ketik atau pilih nama kelompok…',autocomplete:'off',maxlength:'80',role:'combobox','aria-expanded':'false','aria-autocomplete':'list','aria-label':'Kelompok tujuan'});
+  input.value=nilai;
+  const daftarEl=h('div',{class:'anggota-saran',role:'listbox'});
+  daftarEl.style.display='none';
+  const wadah=h('div',{class:'anggota-picker alumni-kelompok-picker'},input,daftarEl);
+  const beritahu=()=>{if(typeof onChange==='function')onChange(nilai)};
+  const tutup=()=>{
+    daftarEl.style.display='none';
+    daftarEl.replaceChildren();
+    sorot=-1;barisPilihan=[];
+    input.setAttribute('aria-expanded','false');
+  };
+  const pilih=nama=>{
+    nilai=String(nama||'').trim();
+    terpancang=nilai;
+    input.value=nilai;
+    tutup();
+    beritahu();
+  };
+  const buka=()=>{
+    const daftar=alumniKelompokTujuanList();
+    const teks=input.value;
+    /* Isi field yang masih sama persis dengan nama terpancang
+       (baru disentuh) dianggap belum mengetik: tampilkan daftar
+       lengkap. Selain itu saring menurut ketikan saat ini. */
+    const q=norm(teks)===norm(terpancang)?'':norm(teks);
+    const cocok=daftar.filter(nama=>!q||norm(nama).includes(q));
+    barisPilihan=[];sorot=-1;
+    const anak=[];
+    cocok.forEach(nama=>{
+      const baris=h('div',{class:'anggota-opt',role:'option'},
+        h('span',{class:'anggota-opt-info'},h('b',{},nama),h('small',{},'Kelompok tujuan yang sudah pernah dipakai')));
+      baris.addEventListener('pointerdown',ev=>{ev.preventDefault();pilih(nama)});
+      barisPilihan.push({el:baris,nama});
+      anak.push(baris);
+    });
+    const ketikan=teks.trim();
+    const persis=ketikan&&daftar.some(nama=>norm(nama)===norm(ketikan));
+    if(ketikan&&!persis){
+      const barisBaru=h('div',{class:'anggota-opt anggota-opt-manual',role:'option'},
+        h('span',{class:'anggota-opt-info'},h('b',{},'Pakai nama baru: “'+ketikan+'”'),h('small',{},'Nama kelompok baru — tersimpan dan ditawarkan lagi berikutnya')));
+      barisBaru.addEventListener('pointerdown',ev=>{ev.preventDefault();pilih(ketikan)});
+      barisPilihan.push({el:barisBaru,nama:ketikan});
+      anak.push(barisBaru);
+    }
+    if(!anak.length)anak.push(h('div',{class:'anggota-opt anggota-opt-note'},'Belum ada nama kelompok tersimpan. Ketik nama kelompok baru.'));
+    daftarEl.replaceChildren(...anak);
+    daftarEl.style.display='block';
+    input.setAttribute('aria-expanded','true');
+  };
+  input.addEventListener('focus',buka);
+  input.addEventListener('input',()=>{
+    nilai=input.value;
+    beritahu();
+    buka();
+  });
+  input.addEventListener('keydown',ev=>{
+    if(daftarEl.style.display==='none'){
+      if(ev.key==='ArrowDown'){ev.preventDefault();buka()}
+      return;
+    }
+    if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){
+      ev.preventDefault();
+      if(!barisPilihan.length)return;
+      sorot=ev.key==='ArrowDown'?(sorot+1)%barisPilihan.length:(sorot-1+barisPilihan.length)%barisPilihan.length;
+      barisPilihan.forEach((b,i)=>b.el.classList.toggle('on',i===sorot));
+      barisPilihan[sorot].el.scrollIntoView({block:'nearest'});
+    }else if(ev.key==='Enter'){
+      if(sorot>=0&&barisPilihan[sorot]){ev.preventDefault();pilih(barisPilihan[sorot].nama)}
+    }else if(ev.key==='Escape'){
+      tutup();
+    }
+  });
+  input.addEventListener('blur',()=>{setTimeout(()=>{if(document.activeElement!==input)tutup()},150)});
+  /* Sentuhan di luar field/daftar menutup daftar saran (tanpa tombol X) */
+  const onDocPointer=ev=>{
+    if(!wadah.isConnected){document.removeEventListener('pointerdown',onDocPointer,true);return}
+    if(!wadah.contains(ev.target))tutup();
+  };
+  document.addEventListener('pointerdown',onDocPointer,true);
+  Object.defineProperty(wadah,'value',{get:()=>nilai,set:v=>pilih(v||'')});
+  return wadah;
+}
 function pindahAnggotaDialog(){
   const mv=S.memberMove;
   if(!mv)return null;
@@ -271,7 +384,7 @@ function pindahAnggotaDialog(){
   const nama=member.nama||'Anggota';
   let isi=null;
   if(isAlumni(member)){
-    const ketAlumni=alumniKeterangan(member);
+    const ketAlumni=alumniKeteranganLabel(member);
     const asalAlumni=alumniWilayahAsal(member);
     const tujuanSemua=wilayahEfektif().map(([name])=>name);
     let pilihanAktif='';
@@ -289,7 +402,7 @@ function pindahAnggotaDialog(){
           const target=pilihanAktif||selAktif.value;
           if(!target){alert('Pilih wilayah tujuan terlebih dahulu.');return}
           try{
-            const patch={wilayah:target.toUpperCase(),alumni:false,alumniKeterangan:'',alumniWilayahAsal:'',alumniTanggal:'',alumniAt:0,status_keanggotaan:''};
+            const patch={wilayah:target.toUpperCase(),alumni:false,alumniKeterangan:'',alumniKelompokTujuan:'',alumniWilayahAsal:'',alumniTanggal:'',alumniAt:0,status_keanggotaan:''};
             await S.db.collection('members').doc(member.id).update(patch);
             Object.assign(member,patch);
             if(S.detail&&String(S.detail.id)===String(member.id))S.detail={...S.detail,...patch};
@@ -316,29 +429,42 @@ function pindahAnggotaDialog(){
           const target=pilihan||sel.value;
           if(!target){alert('Pilih wilayah tujuan terlebih dahulu.');return}
           try{
-            await S.db.collection('members').doc(member.id).update({wilayah:target.toUpperCase()});
-            if(S.detail&&String(S.detail.id)===String(member.id))S.detail={...S.detail,wilayah:target.toUpperCase()};
+            await S.db.collection('members').doc(member.id).update({wilayah:target.toUpperCase(),alumniKelompokTujuan:''});
+            if(S.detail&&String(S.detail.id)===String(member.id))S.detail={...S.detail,wilayah:target.toUpperCase(),alumniKelompokTujuan:''};
             S.memberMove=null;render();
           }catch(e){console.error(e);alert('Gagal memindahkan anggota: '+(e.message||'periksa koneksi'))}
         }},'Pindahkan'))
     ];
   }else if(mv.tahap==='alumni'){
+    /* Kolom kelompok tujuan HANYA tampil bila keterangan terpilih
+       'Pindah kelompok'; nilainya hidup di mv.kelompokTujuan (diperbarui
+       combobox tanpa menggambar ulang panel, supaya fokus ketik tidak
+       hilang) dan dibaca dari combobox saat tombol simpan ditekan. */
+    const pickerKelompok=mv.keterangan==='Pindah kelompok'
+      ?alumniPilihKelompokTujuan(mv.kelompokTujuan||'',v=>{mv.kelompokTujuan=v})
+      :null;
     isi=[
       h('b',{class:'confirm-title'},'Pindah ke Alumni'),
       h('p',{class:'confirm-text'},nama+' (wilayah '+wilayahSekarang+') akan berhenti tampil di daftar anggota aktif dan tercatat di halaman Alumni. Pilih keterangannya:'),
       h('div',{class:'role-opts'},
         h('button',{type:'button',class:'role-opt'+(mv.keterangan==='Pulang'?' on':''),onclick:()=>{mv.keterangan='Pulang';render()}},h('b',{},'Pulang'),h('small',{},'Pulang ke Indonesia — selesai tinggal di Jepang.')),
-        h('button',{type:'button',class:'role-opt'+(mv.keterangan==='Pindah kelompok'?' on':''),onclick:()=>{mv.keterangan='Pindah kelompok';render()}},h('b',{},'Pindah kelompok'),h('small',{},'Pindah ke kelompok atau komunitas lain.'))),
+        h('button',{type:'button',class:'role-opt'+(mv.keterangan==='Pindah kelompok'?' on':''),onclick:()=>{mv.keterangan='Pindah kelompok';if(mv.kelompokTujuan==null)mv.kelompokTujuan='';render()}},h('b',{},'Pindah kelompok'),h('small',{},'Pindah ke kelompok atau komunitas lain.'))),
+      ...(pickerKelompok?[
+        h('label',{class:'lb'},'Kelompok tujuan',pickerKelompok),
+        h('p',{class:'confirm-text alumni-kelompok-hint'},'Pilih nama kelompok yang sudah pernah dipakai, atau ketik nama kelompok baru — nama itu tersimpan sebagai kelompok tujuan alumni ini.')
+      ]:[]),
       h('div',{class:'fl confirm-actions'},
         h('button',{type:'button',class:'btn s',onclick:()=>{mv.tahap='pilih';render()}},'← Kembali'),
         h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'),
         h('button',{type:'button',class:'btn',onclick:async()=>{
           const ket=mv.keterangan;
           if(ket!=='Pulang'&&ket!=='Pindah kelompok'){alert('Pilih keterangan terlebih dahulu: Pulang atau Pindah kelompok.');return}
+          const tujuan=ket==='Pindah kelompok'?String((pickerKelompok?pickerKelompok.value:'')||mv.kelompokTujuan||'').trim():'';
+          if(ket==='Pindah kelompok'&&!tujuan){alert('Pilih atau ketik nama kelompok tujuan terlebih dahulu.');return}
           const kini=new Date();
           const tanggal=[kini.getFullYear(),String(kini.getMonth()+1).padStart(2,'0'),String(kini.getDate()).padStart(2,'0')].join('-');
           try{
-            await S.db.collection('members').doc(member.id).update({alumni:true,alumniKeterangan:ket,alumniWilayahAsal:wilayahSekarang==='Belum dipilih'?'':wilayahSekarang,alumniTanggal:tanggal,alumniAt:Date.now()});
+            await S.db.collection('members').doc(member.id).update({alumni:true,alumniKeterangan:ket,alumniKelompokTujuan:tujuan,alumniWilayahAsal:wilayahSekarang==='Belum dipilih'?'':wilayahSekarang,alumniTanggal:tanggal,alumniAt:Date.now()});
             S.memberMove=null;
             go('alumni');
           }catch(e){console.error(e);alert('Gagal memindahkan anggota ke alumni: '+(e.message||'periksa koneksi'))}
@@ -350,7 +476,7 @@ function pindahAnggotaDialog(){
       h('p',{class:'confirm-text'},nama+' · wilayah '+wilayahSekarang),
       h('div',{class:'role-opts'},
         h('button',{type:'button',class:'role-opt',onclick:()=>{mv.tahap='wilayah';render()}},h('b',{},'Pindah Wilayah'),h('small',{},'Pindahkan ke wilayah lain — anggota tetap aktif.')),
-        h('button',{type:'button',class:'role-opt',onclick:()=>{mv.tahap='alumni';mv.keterangan=mv.keterangan||'';render()}},h('b',{},'Pindah ke Alumni'),h('small',{},'Catat sebagai alumni dengan keterangan Pulang atau Pindah kelompok.'))),
+        h('button',{type:'button',class:'role-opt',onclick:()=>{mv.tahap='alumni';mv.keterangan=mv.keterangan||'';if(mv.kelompokTujuan==null)mv.kelompokTujuan='';render()}},h('b',{},'Pindah ke Alumni'),h('small',{},'Catat sebagai alumni dengan keterangan Pulang atau Pindah kelompok.'))),
       h('div',{class:'fl confirm-actions'},
         h('button',{type:'button',class:'btn s',onclick:tutup},'Batal'))
     ];
@@ -377,7 +503,7 @@ function hapusAnggotaDialog(){
   if(!member){S.memberDelete=null;return null}
   const tutup=()=>{S.memberDelete=null;render()};
   const nama=member.nama||'Anggota';
-  const status=isAlumni(member)?('alumni'+(alumniKeterangan(member)?' — '+alumniKeterangan(member):'')):('anggota aktif wilayah '+memberRegion(member));
+  const status=isAlumni(member)?('alumni'+(alumniKeteranganLabel(member)?' — '+alumniKeteranganLabel(member):'')):('anggota aktif wilayah '+memberRegion(member));
   return h('div',{class:'confirm-overlay',onclick:tutup},
     h('div',{class:'card confirm-card',onclick:ev=>ev.stopPropagation()},
       h('b',{class:'confirm-title'},'Hapus Anggota'),
@@ -410,9 +536,10 @@ function detailCard(){
     ['Catatan',[['Catatan',member.catatan]]]
   ];
   /* Alumni yang kartunya dibuka (mis. dari Peta): status alumninya
-     ikut ditampilkan di kartu, lengkap dengan keterangan & wilayah
-     asalnya. */
-  if(isAlumni(member))sections.push(['Status Alumni',[['Keterangan',alumniKeterangan(member)],['Wilayah asal',alumniWilayahAsal(member)],['Tanggal menjadi alumni',member.alumniTanggal]]]);
+     ikut ditampilkan di kartu, lengkap dengan keterangan (untuk
+     'Pindah kelompok' menyertakan nama kelompok tujuannya) &
+     wilayah asalnya. */
+  if(isAlumni(member))sections.push(['Status Alumni',[['Keterangan',alumniKeteranganLabel(member)],['Wilayah asal',alumniWilayahAsal(member)],['Tanggal menjadi alumni',member.alumniTanggal]]]);
   const qrValue=memberQrValue(member);
   return h('section',{class:'member-profile-page',style:'--region-color:'+regionColor(area)},
     /* Bilah atas kartu kini hanya berisi tombol Kembali. Semua tombol
@@ -428,7 +555,7 @@ function detailCard(){
       h('div',{class:'member-id-barcode'},h('b',{class:'member-barcode-label'},'QR CODE ABSENSI'),qrValue?h('img',{class:'member-qr-code','data-member-qr':qrValue,alt:'QR code untuk ID anggota'}):h('p',{class:'member-barcode-help'},'ID anggota belum tersedia.'),h('small',{class:'member-barcode-help','data-member-qr-status':'true'},qrValue?'Membuat QR code...':'QR code akan tersedia setelah ID anggota tersimpan.'))),
     ...sections.filter(([,rows])=>rows.some(([,value])=>value)).map(([title,rows])=>h('section',{class:'member-detail-section'},h('h3',{},title.toUpperCase()),h('div',{class:'member-detail-grid'},...rows.filter(([,value])=>value).map(([label,value])=>h('div',{class:'member-detail-item'},h('small',{},label.toUpperCase()),h('span',{},label==='Posisi pin di peta'?value:memberValue(label==='Nomor HP / WhatsApp'?'wa':label==='Nomor HP pengurus daerah'?'hp_pengurus':label==='Nomor HP orang tua'?'hp_ortu':label.toLowerCase(),value))))))),
     (member.surat||[]).length>0&&h('section',{class:'member-detail-section'},h('h3',{},'Foto Surat Sambung'),...(member.surat||[]).map((id,index)=>h('a',{class:'member-file-link',...memberMediaAttributes(id,'href'),target:'_blank',rel:'noopener'},icon('attachment',16),h('span',{},'Buka lampiran '+(index+1))))),
-    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:''};render()}},icon('move',16),h('span',{},isAlumni(member)?'Kembalikan ke anggota aktif':'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
+    S.admin&&h('div',{class:'member-detail-actions'},h('button',{class:'btn',onclick:()=>{S.memberMove={id:member.id,tahap:isAlumni(member)?'aktifkan':'pilih',keterangan:'',kelompokTujuan:''};render()}},icon('move',16),h('span',{},isAlumni(member)?'Kembalikan ke anggota aktif':'Pindahkan anggota')),h('button',{class:'btn btn-danger',onclick:()=>{S.memberDelete={id:member.id};render()}},icon('trash',16),h('span',{},'Hapus anggota')),h('button',{class:'btn',onclick:()=>{S.form={...member};S.detail=null;S.idPhoto=null;S.detailOrigin=null;S.detailReturnView=null;S.view='members';S.formPinAlamatHasil='';render()}},icon('edit',16),h('span',{},'Edit data anggota'))),
     /* Penampil foto besar kartu ID: klik foto di kartu membuka lapisan ini;
        mengetuk bidang di luar foto menutupnya (tanpa tombol X, mengikuti
        pola penampil foto nota di Laporan Keuangan). */
@@ -621,8 +748,14 @@ async function up(file,key,multi){
   if(!S.admin){alert('Hanya admin yang dapat mengunggah foto dan dokumen anggota.');return}
   if(S.memberUploadState?.form===S.form&&S.memberUploadState.status==='uploading')return;
   const targetForm=S.form;
-  S.memberUploadState={form:targetForm,status:'uploading',message:S.supabase?'Mengunggah file ke penyimpanan bersama...':'Menyiapkan file di perangkat ini...'};
+  S.memberUploadState={form:targetForm,key,status:'uploading',progress:0,fileName:file.name||'',message:S.supabase?'Mengunggah file ke penyimpanan bersama...':'Menyiapkan file di perangkat ini...'};
   render();
+  /* Progres SUNGGUHAN unggahan dilaporkan ke status bersama ini, lalu
+     Tombol Unggah V2 di formulir menggambar ulang bilahnya langsung. */
+  const laporProgres=p=>{
+    const st=S.memberUploadState;
+    if(st&&st.form===targetForm&&st.status==='uploading'){st.progress=p;if(typeof uv2Segarkan==='function')uv2Segarkan()}
+  };
   try{
     /* Foto anggota (bukan dokumen surat): bila peramban mendukung
        pendeteksian wajah, foto dipotong otomatis ke area wajah + leher
@@ -632,9 +765,10 @@ async function up(file,key,multi){
     if(key==='foto'&&!multi&&typeof siapkanFotoAnggotaOtomatis==='function'){
       try{berkas=await siapkanFotoAnggotaOtomatis(file)}catch(e){berkas=file}
     }
-    const id=S.supabase?await uploadPrivateMemberMedia(berkas):await readLocalImageDataUrl(berkas);
+    if(berkas&&berkas.name){const st=S.memberUploadState;if(st&&st.form===targetForm)st.fileName=berkas.name}
+    const id=S.supabase?await uploadPrivateMemberMedia(berkas,laporProgres):await readLocalImageDataUrl(berkas,laporProgres);
     targetForm[key]=multi?[...(targetForm[key]||[]),id]:id;
-    S.memberUploadState={form:targetForm,status:'success',message:'File berhasil diunggah. Simpan profil untuk menyimpan perubahan.'};
+    S.memberUploadState={form:targetForm,key,status:'success',progress:100,fileName:(berkas&&berkas.name)||file.name||'',message:'File berhasil diunggah. Simpan profil untuk menyimpan perubahan.'};
     render();
   }catch(error){
     console.error('Unggah media anggota gagal:',error);
@@ -648,25 +782,29 @@ async function up(file,key,multi){
     }else if(lower.includes('too large')||lower.includes('payload')||lower.includes('size limit')){
       message='File terlalu besar untuk batas unggah Supabase. Pilih file yang lebih kecil.';
     }
-    S.memberUploadState={form:targetForm,status:'error',message:'Gagal mengunggah: '+message};
+    S.memberUploadState={form:targetForm,key,status:'error',message:'Gagal mengunggah: '+message};
     render();
   }
 }
-function pick(label,acc,cap,cb){const i=h('input',{type:'file',accept:acc,style:'display:none'});if(cap)i.setAttribute('capture','environment');i.onchange=()=>cb(i.files[0]);return h('button',{class:'btn s',onclick:()=>i.click()},icon(cap?'camera':'attachment',16),h('span',{},label))}
+/* Status unggah formulir anggota untuk satu kunci isian ('foto'/'surat')
+   — dibaca Tombol Unggah V2 (unggah-v2.js) untuk menampilkan tahapnya. */
+function statusUnggahAnggota(key){
+  return S.memberUploadState&&S.memberUploadState.form===S.form&&S.memberUploadState.key===key?S.memberUploadState:null;
+}
+/* Tombol pilih berkas kini memakai pola Tombol Unggah V2 (pil ringkas):
+   diam -> diseret berkas -> persen hijau saat mengunggah -> "✓ Terunggah".
+   Perilaku memilih berkasnya sama seperti tombol lama. */
+function pick(label,acc,cap,cb,ambilStatus){
+  return tombolUnggahV2({label,accept:acc,capture:!!cap,ikon:cap?'camera':'uploadCloud',status:ambilStatus,
+    onFiles:files=>cb(files[0])});
+}
+/* Area seret-tempel foto/dokumen anggota: pola Tombol Unggah V2 varian
+   besar, menggantikan drop-zone lama dengan perilaku yang sama
+   (ketuk = memilih berkas, seret-tempel = langsung mengunggah). */
 function dropZone(label,accept,key,multi){
-  const zone=h('div',{class:'drop-zone',role:'button',tabindex:0,'aria-label':label});
-  const input=h('input',{type:'file',accept,style:'display:none',multiple:multi});
-  const body=h('div',{class:'drop-zone-body'},h('b',{},label),h('small',{},'Seret file ke sini, atau klik untuk memilih'));
-  const active=flag=>zone.classList.toggle('drop-zone-active',flag);
-  const handle=files=>{Array.from(files||[]).forEach(file=>up(file,key,multi));input.value=''};
-  zone.ondragover=e=>{e.preventDefault();active(true)};
-  zone.ondragleave=()=>active(false);
-  zone.ondragend=()=>active(false);
-  zone.ondrop=e=>{e.preventDefault();active(false);handle(e.dataTransfer.files)};
-  zone.onclick=()=>input.click();
-  input.onchange=()=>handle(input.files);
-  zone.replaceChildren(body,input);
-  return zone;
+  return tombolUnggahV2({label,sub:'Seret berkas ke sini, atau ketuk untuk memilih',accept,multiple:!!multi,besar:true,
+    status:()=>statusUnggahAnggota(key),
+    onFiles:files=>{Array.from(files||[]).forEach(file=>up(file,key,multi))}});
 }
 async function saveForm(){
   const f=S.form;
@@ -718,7 +856,7 @@ function memberFormCard(){
   const photoBox=()=>box(h('b',{},'Foto Setengah Badan (terbaru)'),
     f.foto&&h('img',{...memberMediaAttributes(f.foto,'src'),style:'width:88px;height:88px;border-radius:18px;object-fit:cover;object-position:center 20%;display:block;margin:10px 0'}),
     S.memberUploadState?.form===f&&h('p',{class:'warn '+(S.memberUploadState.status==='error'?'storage-warning':'')},S.memberUploadState.message),
-    h('div',{class:'fl'},pick('Ambil foto','image/jpeg,image/png,image/webp',1,file=>up(file,'foto')),pick('Pilih foto','image/jpeg,image/png,image/webp',0,file=>up(file,'foto'))),
+    h('div',{class:'fl'},pick('Ambil foto','image/jpeg,image/png,image/webp',1,file=>up(file,'foto'),()=>statusUnggahAnggota('foto')),pick('Pilih foto','image/jpeg,image/png,image/webp',0,file=>up(file,'foto'),()=>statusUnggahAnggota('foto'))),
     dropZone('Ganti foto setengah badan','image/jpeg,image/png,image/webp','foto',0))
   const pinBox=()=>{
     const manual=(typeof pinManualCoords==='function')?pinManualCoords(f):null;
@@ -794,7 +932,7 @@ function memberFormCard(){
   };
   const documentBox=()=>box(h('b',{},'Foto Surat Sambung'),
     ...(f.surat||[]).map((id,index)=>h('div',{class:'member-file-row'},h('a',{...memberMediaAttributes(id,'href'),target:'_blank'},icon('attachment',16),h('span',{},'Lampiran '+(index+1))),h('button',{class:'btn s btn-eh',onclick:()=>{f.surat=f.surat.filter(value=>value!==id);render()}},'Hapus'))),
-    h('div',{class:'fl'},pick('Ambil / foto dokumen','image/*,application/pdf',1,file=>up(file,'surat',1)),pick('Pilih dokumen','image/*,application/pdf',0,file=>up(file,'surat',1))),
+    h('div',{class:'fl'},pick('Ambil / foto dokumen','image/*,application/pdf',1,file=>up(file,'surat',1),()=>statusUnggahAnggota('surat')),pick('Pilih dokumen','image/*,application/pdf',0,file=>up(file,'surat',1),()=>statusUnggahAnggota('surat'))),
     dropZone('Tambah foto atau PDF surat sambung','image/*,application/pdf','surat',1));
   return h('div',{class:'member-editor'},
     h('div',{class:'member-editor-heading'},h('button',{class:'btn s',onclick:()=>{S.form=null;S.formPinOpen=false;S.formPinTemp=null;S.formPinAlamatHasil='';render()}},'← Kembali'),

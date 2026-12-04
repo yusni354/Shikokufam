@@ -21,7 +21,8 @@ function askForm(){
         if(!nama.value.trim()||(!ta.value.trim()&&!picker.files.length)){alert('Nama dan pertanyaan atau lampiran wajib diisi');return}
         try{
           const namaValue=nama.value.trim();
-          const attachments=await uploadMessageFiles(picker.files);
+          const attachments=await uploadMessageFiles(picker.files,(p,namaBerkas)=>picker.progres(p,namaBerkas));
+          picker.selesai();
           await submitMessage({nama:namaValue,teks:ta.value.trim(),attachments});
           S.name=namaValue;m.remove();
           await loadMessages();
@@ -32,4 +33,13 @@ function askForm(){
         }
       }},'Kirim pertanyaan'),
       h('button',{class:'btn s',onclick:()=>m.remove()},'Batal'))));
+  /* Seret-tempel berkas langsung ke kartu pertanyaan (desktop):
+     pola Tombol Unggah V2 versi ringkas, sama seperti kolom pesan. */
+  const kartuTanya=m.querySelector('.card');
+  if(kartuTanya){
+    kartuTanya.classList.add('uv2-drop-area');
+    ['dragenter','dragover'].forEach(ev=>kartuTanya.addEventListener(ev,e=>{e.preventDefault();kartuTanya.classList.add('uv2-seret-area')}));
+    kartuTanya.addEventListener('dragleave',e=>{if(!kartuTanya.contains(e.relatedTarget))kartuTanya.classList.remove('uv2-seret-area')});
+    kartuTanya.addEventListener('drop',e=>{e.preventDefault();kartuTanya.classList.remove('uv2-seret-area');if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length)picker.tambah(e.dataTransfer.files)});
+  }
   document.body.append(m);ta.focus()}

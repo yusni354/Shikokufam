@@ -749,23 +749,49 @@ function hydrateMessageAttachments(){
     }).finally(()=>{msgAttachmentSignedPending.delete(path)});
   });
 }
-async function uploadMessageFiles(files){
+/* onProgress (opsional, untuk strip progres Tombol Unggah V2 di composer)
+   menerima (persenGabungan, namaBerkasBerjalan): persen dihitung dari
+   byte SUNGGUHAN seluruh berkas yang diunggah bergantian. Tanpa
+   onProgress, jalur unggahnya persis seperti sebelumnya. */
+async function uploadMessageFiles(files,onProgress){
   if(!files.length)return [];
+  const lapor=typeof onProgress==='function'?onProgress:null;
+  const totalUkuran=files.reduce((n,f)=>n+(f.size||0),0);
+  let selesaiUkuran=0;
+  const laporBerkas=(file,indeks)=>p=>{
+    if(!lapor)return;
+    if(totalUkuran>0)lapor(Math.min(100,Math.round((selesaiUkuran+(file.size||0)*p/100)/totalUkuran*100)),file.name);
+    else lapor(Math.min(100,Math.round((indeks+p/100)/files.length*100)),file.name);
+  };
+  const laporSelesaiBerkas=(file,indeks)=>{
+    selesaiUkuran+=file.size||0;
+    if(!lapor)return;
+    if(totalUkuran>0)lapor(Math.min(100,Math.round(selesaiUkuran/totalUkuran*100)),file.name);
+    else lapor(Math.round((indeks+1)/files.length*100),file.name);
+  };
   if(!S.supabase){
     /* Mode lokal: lampiran disimpan sebagai data di perangkat ini */
     const uploaded=[];
-    for(const file of files){
-      const url=file.type&&file.type.startsWith('image/')?await readLocalImageDataUrl(file):await readFileAsDataUrl(file);
+    for(let i=0;i<files.length;i++){
+      const file=files[i];
+      const url=file.type&&file.type.startsWith('image/')?await readLocalImageDataUrl(file,laporBerkas(file,i)):await readFileAsDataUrl(file,laporBerkas(file,i));
+      laporSelesaiBerkas(file,i);
       uploaded.push({url,name:file.name,type:file.type||'application/octet-stream'});
     }
     return uploaded;
   }
   const uploaded=[];
-  for(const file of files){
+  for(let i=0;i<files.length;i++){
+    const file=files[i];
     const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'-');
     const path=S.uid+'/'+crypto.randomUUID()+'-'+safeName;
-    const {error}=await S.supabase.storage.from('message-attachments').upload(path,file,{contentType:file.type||'application/octet-stream'});
-    if(error)throw error;
+    if(lapor){
+      await unggahStorageDenganProgres(MSG_ATTACHMENT_BUCKET,path,file,laporBerkas(file,i));
+    }else{
+      const {error}=await S.supabase.storage.from('message-attachments').upload(path,file,{contentType:file.type||'application/octet-stream'});
+      if(error)throw error;
+    }
+    laporSelesaiBerkas(file,i);
     /* Yang disimpan BUKAN URL publik (bucket kini privat, Prioritas 1):
        cukup JALUR storage-nya di field url. Saat tampil, jalur ini
        ditukar URL bertanda tangan oleh attachmentView +
@@ -824,9 +850,43 @@ function attachmentView(attachment){
 function attachmentPicker(){
   const files=[];
   const label=h('small',{class:'attachment-list'},'');
-  const update=input=>{
-    files.push(...Array.from(input.files||[]));
-    label.textContent=files.length?files.map(file=>file.name).join(', '):'';
+  /* Strip progres Tombol Unggah V2 (versi ringkas untuk composer):
+     muncul menggantikan daftar chip selama berkas dikirim — chip nama
+     berkas berjalan + persen + bilah hijau dari progres SUNGGUHAN
+     uploadMessageFiles, lalu hijau penuh "✓ Terunggah". */
+  const stripFill=h('span',{class:'uv2-fill'});
+  const stripNama=h('span',{class:'uv2-chip-nama'},'');
+  const stripPersen=h('span',{class:'uv2-persen'},'0%');
+  const strip=h('span',{class:'uv2 uv2-strip'},
+    stripFill,
+    h('span',{class:'uv2-isi'},
+      h('span',{class:'uv2-chip'},icon('file',13),stripNama),
+      stripPersen,
+      h('span',{class:'uv2-centang'},icon('check',14),document.createTextNode(' Terunggah'))));
+  let modeKirim=false,persenTerakhir=-1;
+  const gambarLabel=()=>{
+    if(modeKirim)return;
+    if(!files.length){label.textContent='';return}
+    label.replaceChildren(...files.map(file=>h('span',{class:'attachment-chip'},icon('file',13),h('span',{class:'attachment-chip-nama'},file.name))));
+  };
+  const tambah=daftar=>{
+    files.push(...Array.from(daftar||[]));
+    gambarLabel();
+  };
+  const update=input=>{tambah(input.files);input.value=''};
+  const progres=(p,nama)=>{
+    if(!modeKirim){modeKirim=true;label.replaceChildren(strip)}
+    strip.classList.add('uv2-mengunggah');strip.classList.remove('uv2-selesai');
+    if(nama&&stripNama.textContent!==nama)stripNama.textContent=nama;
+    const persen=Math.max(0,Math.min(100,Math.round(p||0)));
+    if(persen!==persenTerakhir){persenTerakhir=persen;stripFill.style.width=persen+'%';stripPersen.textContent=persen+'%'}
+  };
+  const selesai=()=>{
+    if(!files.length)return;
+    if(!modeKirim){modeKirim=true;label.replaceChildren(strip)}
+    strip.classList.remove('uv2-mengunggah');strip.classList.add('uv2-selesai');
+    stripFill.style.width='100%';
+    if(typeof uv2Letupan==='function')uv2Letupan(strip);
   };
   const file=h('input',{type:'file',multiple:true,accept:'image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx',style:'display:none'});
   const camera=h('input',{type:'file',accept:'image/*',capture:'environment',style:'display:none'});
@@ -836,7 +896,7 @@ function attachmentPicker(){
      galeri, input gambar tanpa capture), 'Kamera' (ambil foto lewat
      kamera, input gambar dengan capture), dan 'File' (pilih berkas,
      input berkas umum yang sudah ada). */
-  return {files,label,buttons:h('div',{class:'attachment-tools'},
+  return {files,label,tambah,progres,selesai,buttons:h('div',{class:'attachment-tools'},
     h('button',{class:'btn s',onclick:()=>gallery.click()},icon('image',16),h('span',{},'Gambar')),
     h('button',{class:'btn s',onclick:()=>camera.click()},icon('camera',16),h('span',{},'Kamera')),
     h('button',{class:'btn s',onclick:()=>file.click()},icon('attachment',16),h('span',{},'File')))};
@@ -868,7 +928,18 @@ function kolomPesan(input,picker,kirim){
   input.addEventListener('input',segarkan);
   new MutationObserver(segarkan).observe(picker.label,{childList:true,characterData:true,subtree:true});
   segarkan();
-  return h('div',{class:'reply-box'},menu,h('div',{class:'composer-row'},h('div',{class:'composer-field'},input,plus),send),picker.label);
+  const kotak=h('div',{class:'reply-box uv2-drop-area'},menu,h('div',{class:'composer-row'},h('div',{class:'composer-field'},input,plus),send),picker.label);
+  /* Seret-tempel berkas langsung ke kolom pesan (desktop): area menyala
+     hijau bertuliskan "Lepaskan untuk mengunggah", berkas yang dijatuhkan
+     masuk daftar lampiran — pola Tombol Unggah V2 versi ringkas. */
+  ['dragenter','dragover'].forEach(ev=>kotak.addEventListener(ev,e=>{e.preventDefault();kotak.classList.add('uv2-seret-area')}));
+  kotak.addEventListener('dragleave',e=>{if(!kotak.contains(e.relatedTarget))kotak.classList.remove('uv2-seret-area')});
+  kotak.addEventListener('drop',e=>{
+    e.preventDefault();
+    kotak.classList.remove('uv2-seret-area');
+    if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length){picker.tambah(e.dataTransfer.files);segarkan()}
+  });
+  return kotak;
 }
 function replyBox(messageId){
   const input=h('textarea',{rows:2,placeholder:'Tulis balasan...'});
@@ -877,7 +948,8 @@ function replyBox(messageId){
     if(!input.value.trim()&&!picker.files.length)return;
     try{
       e.currentTarget.disabled=true;
-      const attachments=await uploadMessageFiles(picker.files);
+      const attachments=await uploadMessageFiles(picker.files,(p,nama)=>picker.progres(p,nama));
+      picker.selesai();
       await submitReply(messageId,input.value.trim(),attachments);
       await loadMessages();
     }catch(error){e.currentTarget.disabled=false;alert('Gagal mengirim balasan: '+error.message)}
@@ -959,7 +1031,8 @@ function firstMessageBox(partner){
     if(!input.value.trim()&&!picker.files.length)return;
     try{
       e.currentTarget.disabled=true;
-      const attachments=await uploadMessageFiles(picker.files);
+      const attachments=await uploadMessageFiles(picker.files,(p,nama)=>picker.progres(p,nama));
+      picker.selesai();
       await submitMessage({nama:S.name||S.email||'Anggota',teks:input.value.trim(),attachments,recipient_id:partner.id});
       await loadMessages();
       S.newChat=null;S.openConversation=partner.id;
@@ -979,7 +1052,8 @@ function groupMessageBox(){
     if(!input.value.trim()&&!picker.files.length)return;
     try{
       e.currentTarget.disabled=true;
-      const attachments=await uploadMessageFiles(picker.files);
+      const attachments=await uploadMessageFiles(picker.files,(p,nama)=>picker.progres(p,nama));
+      picker.selesai();
       await submitMessage({nama:S.name||S.email||'Pengurus',teks:input.value.trim(),attachments});
       await loadMessages();
       render();

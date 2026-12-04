@@ -56,24 +56,29 @@ function invPeminjamSelect(uidTersimpan,namaTersimpan){
 async function upFotoInventaris(file){
   if(!file||!S.inventarisForm)return;
   const targetForm=S.inventarisForm;
-  S.inventarisPhotoState={form:targetForm,status:'uploading',message:'Mengunggah foto barang...'};
+  S.inventarisPhotoState={form:targetForm,status:'uploading',progress:0,fileName:file.name||'',message:'Mengunggah foto barang...'};
   render();
+  /* Progres SUNGGUHAN unggahan -> status bersama -> bilah Tombol Unggah V2. */
+  const laporProgres=p=>{
+    const st=S.inventarisPhotoState;
+    if(st&&st.form===targetForm&&st.status==='uploading'){st.progress=p;if(typeof uv2Segarkan==='function')uv2Segarkan()}
+  };
   try{
     let id;
     if(S.supabase){
       try{
-        id=await uploadPrivateMemberMedia(file);
+        id=await uploadPrivateMemberMedia(file,laporProgres);
       }catch(uploadError){
         /* Sama seperti foto nota keuangan: bucket bersama menolak ->
            pakai salinan tertanam yang diperkecil pada catatan ini. */
         console.error('Unggah foto barang ke penyimpanan bersama gagal, memakai salinan tertanam:',uploadError);
-        id=await readLocalImageDataUrl(file);
+        id=await readLocalImageDataUrl(file,laporProgres);
       }
     }else{
-      id=await readLocalImageDataUrl(file);
+      id=await readLocalImageDataUrl(file,laporProgres);
     }
     targetForm.foto=id;
-    S.inventarisPhotoState={form:targetForm,status:'success',message:'Foto barang terlampir. Simpan barang untuk menyimpan perubahan.'};
+    S.inventarisPhotoState={form:targetForm,status:'success',progress:100,fileName:file.name||'',message:'Foto barang terlampir. Simpan barang untuk menyimpan perubahan.'};
     render();
   }catch(error){
     console.error('Unggah foto barang gagal:',error);
@@ -129,8 +134,8 @@ function inventarisEditor(){
     form.foto&&h('img',{class:'fin-nota-preview',...memberMediaAttributes(form.foto,'src'),alt:'Foto barang'}),
     photoState&&h('p',{class:'warn '+(photoState.status==='error'?'storage-warning':'')},photoState.message),
     h('div',{class:'fl'},
-      pick('Ambil foto','image/*',1,file=>upFotoInventaris(file)),
-      pick('Pilih foto','image/*',0,file=>upFotoInventaris(file)),
+      pick('Ambil foto','image/*',1,file=>upFotoInventaris(file),()=>S.inventarisPhotoState&&S.inventarisPhotoState.form===S.inventarisForm?S.inventarisPhotoState:null),
+      pick('Pilih foto','image/*',0,file=>upFotoInventaris(file),()=>S.inventarisPhotoState&&S.inventarisPhotoState.form===S.inventarisForm?S.inventarisPhotoState:null),
       form.foto&&h('button',{class:'btn s btn-eh',onclick:()=>{form.foto='';render()}},'Hapus foto')),
     h('label',{class:'lb'},'Status',status),
     pinjamWrap,
