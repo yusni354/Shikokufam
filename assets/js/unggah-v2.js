@@ -123,9 +123,16 @@ function tombolUnggahV2(opsi){
   el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pilih()}});
   input.addEventListener('click',e=>e.stopPropagation());
   input.addEventListener('change',()=>{
-    const files=input.files;
+    /* Salin berkas terpilih ke array biasa SEBELUM input dikosongkan:
+       input.files adalah daftar HIDUP milik input itu sendiri, jadi
+       menetapkan input.value='' mengosongkan daftar yang sama dan
+       berkas terpilih hilang sebelum sempat dibaca — unggahan tidak
+       pernah mulai walau pengguna sudah memilih / mengambil foto.
+       Sesudah disalin, input dikosongkan seperti biasa supaya berkas
+       yang sama bisa dipilih lagi lain kali. */
+    const files=Array.from(input.files||[]);
     input.value='';
-    if(files&&files.length&&typeof o.onFiles==='function')o.onFiles(files);
+    if(files.length&&typeof o.onFiles==='function')o.onFiles(files);
   });
   const teksAsli=teks.textContent;
   const modeSeret=aktif=>{
