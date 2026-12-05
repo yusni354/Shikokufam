@@ -492,6 +492,13 @@ function vInventaris(){
   const menuGerigiInv=aksiMenuAktif();
   if(menuGerigiInv)hasil.push(menuGerigiInv);
   if(S.inventarisConfirm)hasil.push(invConfirmOverlay(S.inventarisConfirm));
-  if(S.inventarisPhoto)hasil.push(h('div',{class:'fin-lightbox',onclick:()=>{S.inventarisPhoto=null;render()}},h('img',{...memberMediaAttributes(S.inventarisPhoto,'src'),alt:'Foto barang ukuran besar'})));
+  /* Penampil foto besar: dibuka dengan mengetuk foto pada panel detail
+     barang. Kelas tambahan 'inv-lightbox' (style.css) menaikkan lapisan
+     ini DI ATAS panel detail (.confirm-overlay z-index 30) — sebelumnya
+     lightbox (.fin-lightbox z-index 20) terbuka DI BELAKANG panel
+     detail, jadi foto besarnya tertutup dan ketukan pada foto seperti
+     tidak bereaksi. Mengetuk lightbox menutupnya dan kembali ke panel
+     detail yang masih terbuka di bawahnya. */
+  if(S.inventarisPhoto)hasil.push(h('div',{class:'fin-lightbox inv-lightbox',onclick:()=>{S.inventarisPhoto=null;render()}},h('img',{...memberMediaAttributes(S.inventarisPhoto,'src'),alt:'Foto barang ukuran besar'})));
   return hasil;
 }
